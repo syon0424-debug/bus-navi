@@ -2,331 +2,2005 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>勝田台 乗換・遅延シミュレーター</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>勝田台 バス乗り継ぎナビ（行き・帰り対応）</title>
+
+  <!-- iOS PWA Meta Tags -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="勝田台バスナビ" />
+  <meta name="theme-color" content="#f8fafc" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: [
+              '-apple-system',
+              'BlinkMacSystemFont',
+              '"Hiragino Kaku Gothic ProN"',
+              '"Hiragino Sans"',
+              '"Noto Sans JP"',
+              'Meiryo',
+              'sans-serif'
+            ]
+          },
+          colors: {
+            toyo: '#0284c7',
+            koala: '#16a34a',
+            koalaAccent: '#ea580c',
+            shoin: '#4f46e5'
+          }
+        }
+      }
+    };
+  </script>
+
   <style>
     :root {
-      --bg: #f4f6f9;
-      --card: #ffffff;
-      --text: #1f2937;
-      --muted: #6b7280;
-      --accent: #2563eb;
-      --ok-bg: #dcfce7;
-      --ok-text: #166534;
-      --warn-bg: #fef3c7;
-      --warn-text: #92400e;
-      --alert-bg: #fee2e2;
-      --alert-text: #991b1b;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
     }
-
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      margin: 0;
-      padding: 16px;
-    }
-
-    .app-card {
-      max-width: 440px;
-      margin: 0 auto;
-      background: var(--card);
-      border-radius: 16px;
-      padding: 16px;
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
-    }
-
-    /* 遅延コントロールエリア */
-    .control-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 10px;
-      font-size: 13px;
-      font-weight: 700;
-    }
-
-    .busloc-link {
-      color: var(--accent);
-      text-decoration: none;
-      font-size: 12px;
-      padding: 4px 8px;
-      background: #eff6ff;
-      border-radius: 6px;
-    }
-
-    .delay-pills {
-      display: grid;
-      grid-template-columns: repeat(5, 1fr);
-      gap: 6px;
-      margin-bottom: 16px;
-    }
-
-    .delay-btn {
-      min-height: 40px;
-      border: 1px solid #d1d5db;
-      background: #fff;
-      border-radius: 10px;
-      font-size: 13px;
-      font-weight: 700;
-      color: var(--text);
-      cursor: pointer;
+    html, body {
+      background-color: #f1f5f9;
+      color: #0f172a;
       -webkit-tap-highlight-color: transparent;
-      transition: all 0.15s ease;
+      overscroll-behavior-y: none;
     }
-
-    .delay-btn.active {
-      background: var(--accent);
-      color: #fff;
-      border-color: var(--accent);
+    .app-shell {
+      max-width: 480px;
+      min-height: 100dvh;
+      margin: 0 auto;
+      background-color: #f8fafc;
+      position: relative;
+      box-shadow: 0 0 40px rgba(15, 23, 42, 0.08);
     }
-
-    .delay-btn.active.is-delayed {
-      background: #dc2626;
-      border-color: #dc2626;
+    .glass-header {
+      background: rgba(248, 250, 252, 0.94);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      padding-top: max(10px, var(--safe-top));
     }
-
-    /* 区間表示ブロック */
-    .leg-box {
-      padding: 12px;
-      border: 1px solid #e5e7eb;
-      border-radius: 12px;
-      background: #fafafa;
+    .glass-nav {
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      padding-bottom: max(10px, var(--safe-bottom));
     }
-
-    .leg-label {
-      font-size: 12px;
-      color: var(--muted);
-      margin-bottom: 4px;
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
     }
-
-    .time-row {
-      display: flex;
-      align-items: baseline;
-      gap: 8px;
-      font-size: 20px;
-      font-weight: 800;
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
     }
-
-    .scheduled-strike {
-      font-size: 13px;
-      color: var(--muted);
-      text-decoration: line-through;
-      font-weight: 500;
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
     }
-
-    .delay-badge {
-      font-size: 12px;
-      color: #dc2626;
-      font-weight: 700;
+    @keyframes slideDownFade {
+      from { opacity: 0; transform: translate(-50%, -10px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
     }
-
-    /* 勝田台 乗換コネクタ */
-    .transfer-bar {
-      margin: 10px 0;
-      padding: 10px 12px;
-      border-radius: 10px;
-      font-size: 13px;
-      font-weight: 700;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-
-    .status-ok { background: var(--ok-bg); color: var(--ok-text); }
-    .status-warn { background: var(--warn-bg); color: var(--warn-text); }
-    .status-alert { background: var(--alert-bg); color: var(--alert-text); }
-
-    .missed-note {
-      font-size: 12px;
-      font-weight: 500;
-      opacity: 0.9;
+    .toast-enter {
+      animation: slideDownFade 0.2s ease-out forwards;
     }
   </style>
 </head>
-<body>
-  <div class="app-card">
-    <div class="control-header">
-      <span>第1区間の遅れを反映</span>
-      <!-- 公式バスロケの該当区間URLを設定 -->
-      <a class="busloc-link" href="https://example.com" target="_blank" rel="noopener">
-        公式バスロケ確認 ↗
-      </a>
+<body class="font-sans antialiased selection:bg-sky-100">
+  <div class="app-shell flex flex-col">
+
+    <!-- Toast Notification -->
+    <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-[430px] pointer-events-none hidden">
+      <div class="toast-enter bg-slate-900/95 text-white text-xs font-medium px-4 py-3 rounded-2xl shadow-lg flex items-center gap-2.5">
+        <span id="toast-icon" class="shrink-0"></span>
+        <span id="toast-msg" class="leading-snug"></span>
+      </div>
     </div>
 
-    <div class="delay-pills" id="delayPills">
-      <button class="delay-btn active" data-delay="0">定刻</button>
-      <button class="delay-btn" data-delay="3">+3分</button>
-      <button class="delay-btn" data-delay="5">+5分</button>
-      <button class="delay-btn" data-delay="10">+10分</button>
-      <button class="delay-btn" data-delay="15">+15分</button>
+    <!-- Simulation Active Banner (Topmost when active) -->
+    <div id="sim-banner" class="hidden bg-orange-500 text-white px-4 py-2 text-xs font-bold flex items-center justify-between gap-2 sticky top-0 z-40 shadow-sm">
+      <div class="flex items-center gap-1.5 min-w-0">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+        </svg>
+        <span id="sim-banner-text" class="truncate">シミュレーション中</span>
+      </div>
+      <button id="btn-banner-reset" type="button" class="shrink-0 px-2.5 py-1 rounded-lg bg-white text-orange-600 text-[11px] font-bold active:scale-95 transition">
+        現在時刻に戻す
+      </button>
     </div>
 
-    <div id="transferResult"></div>
+    <!-- Sticky Header -->
+    <header class="glass-header sticky top-0 z-30 border-b border-slate-200/80 px-4 pb-3">
+      <!-- Top Row: Title & GPS Button -->
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="inline-flex items-center justify-center w-7 h-7 rounded-xl bg-sky-600 text-white shadow-sm shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 6v6m8-6v6M4 11h16M5 18h14a2 2 0 002-2V7a3 3 0 00-3-3H6a3 3 0 00-3 3v9a2 2 0 002 2zm1 0v2m12-2v2"/>
+            </svg>
+          </span>
+          <h1 class="text-base font-extrabold tracking-tight text-slate-900 truncate">勝田台 バス乗り継ぎ</h1>
+        </div>
+
+        <button id="btn-gps" type="button" class="h-8 px-3 rounded-xl bg-sky-600 text-white hover:bg-sky-700 active:scale-95 transition flex items-center gap-1.5 text-xs font-bold shadow-sm shrink-0">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 2v3m0 14v3m10-10h-3M5 12H2m15 0a5 5 0 11-10 0 5 5 0 0110 0z"/>
+          </svg>
+          <span>現在地</span>
+        </button>
+      </div>
+
+      <!-- Prominent Date/Time & Active Schedule Status Card -->
+      <div class="mt-2 p-2.5 rounded-2xl bg-white border border-slate-200/90 shadow-xs flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div id="header-date-str" class="text-xs font-bold text-slate-600 truncate">----/--/--(-)</div>
+          <div id="header-time-str" class="text-2xl font-black text-slate-900 tabular-nums leading-tight tracking-tight">--:--</div>
+        </div>
+        <div class="text-right shrink-0">
+          <div class="text-[10px] font-semibold text-slate-400">適用中のダイヤ</div>
+          <div id="header-schedule-badge" class="mt-0.5 inline-flex items-center gap-1 px-3 py-1 rounded-xl text-xs font-extrabold border">
+            --ダイヤ
+          </div>
+        </div>
+      </div>
+
+      <!-- GPS Status Bar -->
+      <div id="gps-status-bar" class="hidden mt-2 px-3 py-1.5 rounded-xl bg-sky-50 border border-sky-100 text-[11px] text-sky-900 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span class="w-2 h-2 rounded-full bg-sky-500 shrink-0"></span>
+          <span id="gps-status-text" class="truncate font-semibold">現在地を取得中...</span>
+        </div>
+        <button id="btn-close-gps-bar" type="button" class="text-sky-500 hover:text-sky-700 p-0.5" aria-label="閉じる">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- 1-Tap Day-Type Selector Pills -->
+      <div class="mt-2">
+        <div class="inline-flex bg-slate-200/80 p-0.5 rounded-xl w-full" role="tablist" aria-label="ダイヤ種別切替">
+          <button type="button" data-day="auto" class="day-pill flex-1 py-1.5 text-xs font-bold rounded-[10px] transition">自動</button>
+          <button type="button" data-day="weekday" class="day-pill flex-1 py-1.5 text-xs font-bold rounded-[10px] transition">平日</button>
+          <button type="button" data-day="saturday" class="day-pill flex-1 py-1.5 text-xs font-bold rounded-[10px] transition">土曜</button>
+          <button type="button" data-day="holiday" class="day-pill flex-1 py-1.5 text-xs font-bold rounded-[10px] transition">日祝</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Scrollable Content -->
+    <main class="flex-1 px-4 pt-3.5 pb-28">
+
+      <!-- =========================================================
+           TAB 1: ナビ（乗換案内）
+      ========================================================== -->
+      <section id="tab-navi" class="tab-section space-y-3.5">
+        <!-- 3-Segment Mode Switcher -->
+        <div class="grid grid-cols-3 gap-1 bg-slate-200/80 p-1 rounded-2xl">
+          <button type="button" data-mode="outbound" class="navi-mode-btn py-2 px-1 rounded-xl text-xs font-extrabold transition leading-tight">
+            行き<span class="block text-[9px] font-semibold opacity-80">自宅→松陰</span>
+          </button>
+          <button type="button" data-mode="inbound" class="navi-mode-btn py-2 px-1 rounded-xl text-xs font-extrabold transition leading-tight">
+            帰り<span class="block text-[9px] font-semibold opacity-80">松陰→自宅</span>
+          </button>
+          <button type="button" data-mode="katsutadai" class="navi-mode-btn py-2 px-1 rounded-xl text-xs font-extrabold transition leading-tight">
+            勝田台発<span class="block text-[9px] font-semibold opacity-80">乗換現地用</span>
+          </button>
+        </div>
+
+        <!-- 1-Tap Delay Simulator & Official Bus Location Quick Links -->
+        <div id="delay-control-card" class="p-3 rounded-2xl bg-white border border-slate-200/90 shadow-xs space-y-2 transition">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span id="delay-status-dot" class="w-2 h-2 rounded-full bg-slate-300 shrink-0"></span>
+              <span id="delay-control-label" class="text-[11px] font-extrabold text-slate-700 truncate">第1区間の遅れを反映</span>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <a href="https://toyo-bus.bus-navigation.jp/" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-sky-50 border border-sky-200 text-[10px] font-bold text-sky-700 active:scale-95 transition">
+                東洋ナビ↗
+              </a>
+              <a href="https://town.yukarigaoka.jp/life-guide/koala-bus/" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-[10px] font-bold text-emerald-700 active:scale-95 transition">
+                こあら↗
+              </a>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-5 gap-1.5" role="group" aria-label="遅延補正">
+            <button type="button" data-delay="0" class="delay-pill py-1.5 rounded-xl text-[11px] font-extrabold border transition">定刻</button>
+            <button type="button" data-delay="3" class="delay-pill py-1.5 rounded-xl text-[11px] font-extrabold border transition">+3分</button>
+            <button type="button" data-delay="5" class="delay-pill py-1.5 rounded-xl text-[11px] font-extrabold border transition">+5分</button>
+            <button type="button" data-delay="10" class="delay-pill py-1.5 rounded-xl text-[11px] font-extrabold border transition">+10分</button>
+            <button type="button" data-delay="15" class="delay-pill py-1.5 rounded-xl text-[11px] font-extrabold border transition">+15分</button>
+          </div>
+        </div>
+
+        <!-- SUB-VIEW 1A: 行き（自宅 → 勝田台 → 八千代松陰高校前） -->
+        <div id="view-outbound" class="navi-subview space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-[11px] text-slate-500">
+              勝田台乗り換え（必要時間 <span class="js-transfer-label font-bold text-slate-700">5</span>分）
+            </p>
+          </div>
+
+          <!-- Company Filter Chips -->
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            <button type="button" data-filter="all" class="outbound-filter shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border transition">すべて</button>
+            <button type="button" data-filter="toyo" class="outbound-filter shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border transition flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-toyo"></span>東洋バス（西工団）
+            </button>
+            <button type="button" data-filter="koala" class="outbound-filter shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border transition flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-koala"></span>こあらバス（西ユーカリ）
+            </button>
+          </div>
+
+          <div id="outbound-list" class="space-y-3"></div>
+
+          <div id="outbound-more-wrap" class="pt-1 hidden">
+            <button id="btn-outbound-toggle-all" type="button" class="w-full py-2.5 rounded-2xl bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 active:scale-[0.99] transition shadow-xs">
+              本日すべて表示
+            </button>
+          </div>
+        </div>
+
+        <!-- SUB-VIEW 1B: 帰り（八千代松陰高校前 → 勝田台 → 西工団 / 西ユーカリ入口） -->
+        <div id="view-inbound" class="navi-subview hidden space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-[11px] text-slate-500">
+              松陰→勝田台（所要<span class="js-shoin-min-label font-bold text-slate-700">15</span>分）＋乗換<span class="js-transfer-label font-bold text-slate-700">5</span>分で並列比較
+            </p>
+          </div>
+
+          <div id="inbound-list" class="space-y-3.5"></div>
+
+          <div id="inbound-more-wrap" class="pt-1 hidden">
+            <button id="btn-inbound-toggle-all" type="button" class="w-full py-2.5 rounded-2xl bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 active:scale-[0.99] transition shadow-xs">
+              本日すべて表示
+            </button>
+          </div>
+        </div>
+
+        <!-- SUB-VIEW 1C: 勝田台発（現地用） -->
+        <div id="view-katsutadai" class="navi-subview hidden space-y-3">
+          <div class="grid grid-cols-2 gap-1.5 bg-white p-1 rounded-2xl border border-slate-200 shadow-2xs">
+            <button type="button" data-kdir="toShoin" class="kdir-btn py-2 px-2 rounded-xl text-xs font-extrabold transition">
+              松陰高校方面
+            </button>
+            <button type="button" data-kdir="toHome" class="kdir-btn py-2 px-2 rounded-xl text-xs font-extrabold transition">
+              自宅方面（西工団・西ユーカリ）
+            </button>
+          </div>
+
+          <div id="katsutadai-list" class="space-y-2.5"></div>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           TAB 2: 全時刻表（6路線切替）
+      ========================================================== -->
+      <section id="tab-timetables" class="tab-section hidden space-y-3.5">
+        <div>
+          <h2 class="text-sm font-extrabold text-slate-900">全時刻表（時別テーブル）</h2>
+          <p class="text-[11px] text-slate-500 mt-0.5">
+            適用中：<span id="tt-day-label" class="font-bold text-slate-700">--</span>ダイヤ（現在時刻以降の直近便をハイライト）
+          </p>
+        </div>
+
+        <!-- Route Selector Dropdown -->
+        <div>
+          <label for="tt-route-select" class="sr-only">路線を選択</label>
+          <select id="tt-route-select" class="w-full h-11 px-3.5 rounded-2xl bg-white border border-slate-300 text-xs font-extrabold text-slate-900 shadow-2xs focus:outline-none focus:ring-2 focus:ring-sky-500">
+            <option value="toyo_nishi_out">【行き①】東洋バス：西工団 → 勝田台駅北口</option>
+            <option value="koala_out">【行き①】こあらバス：西ユーカリ入口 → 勝田台駅入口</option>
+            <option value="toyo_shoin_out">【行き②】東洋バス：勝田台駅 → 米本団地（松陰経由）</option>
+            <option value="toyo_shoin_in">【帰り①】東洋バス：八千代松陰高校前 → 勝田台駅</option>
+            <option value="toyo_katsuta_in">【帰り②】東洋バス：勝田台駅北口 → 西工団（循環）</option>
+            <option value="koala_in">【帰り②】こあらバス：勝田台駅入口 → 西ユーカリ入口</option>
+          </select>
+        </div>
+
+        <!-- Quick Route Pills -->
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          <button type="button" data-tt="toyo_nishi_out" class="tt-pill shrink-0 px-3 py-1.5 rounded-full text-[11px] font-bold border transition">西工団→勝田台</button>
+          <button type="button" data-tt="koala_out" class="tt-pill shrink-0 px-3 py-1.5 rounded-full text-[11px] font-bold border transition">西ユーカリ→勝田台</button>
+          <button type="button" data-tt="toyo_shoin_out" class="tt-pill shrink-0 px-3 py-1.5 rounded-full text-[11px] font-bold border transition">勝田台→松陰</button>
+          <button type="button" data-tt="toyo_shoin_in" class="tt-pill shrink-0 px-3 py-1.5 rounded-full text-[11px] font-bold border transition">松陰→勝田台</button>
+          <button type="button" data-tt="toyo_katsuta_in" class="tt-pill shrink-0 px-3 py-1.5 rounded-full text-[11px] font-bold border transition">勝田台→西工団</button>
+          <button type="button" data-tt="koala_in" class="tt-pill shrink-0 px-3 py-1.5 rounded-full text-[11px] font-bold border transition">勝田台→西ユーカリ</button>
+        </div>
+
+        <!-- Active Timetable Card -->
+        <div id="tt-card" class="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+          <div id="tt-card-header" class="px-4 py-3 border-b"></div>
+          <div id="tt-card-body" class="divide-y divide-slate-100 text-xs"></div>
+          <div id="tt-card-note" class="hidden px-4 py-2.5 bg-slate-50 border-t border-slate-100 text-[10px] text-slate-600 leading-relaxed"></div>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           TAB 3: 運行情報（外部リンク・注意書き）
+      ========================================================== -->
+      <section id="tab-info" class="tab-section hidden space-y-4">
+        <div>
+          <h2 class="text-sm font-extrabold text-slate-900">運行情報・バスロケーション</h2>
+          <p class="text-[11px] text-slate-500 mt-0.5">雨天や遅延時は公式サイトで現在位置を確認できます</p>
+        </div>
+
+        <div class="space-y-2.5">
+          <a href="https://toyo-bus.bus-navigation.jp/" target="_blank" rel="noopener noreferrer" class="flex items-center justify-between p-4 rounded-2xl bg-white border border-sky-200 text-sky-950 hover:bg-sky-50 active:scale-[0.99] transition shadow-xs">
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="w-9 h-9 rounded-xl bg-toyo text-white flex items-center justify-center font-black text-xs shrink-0">東洋</span>
+              <div class="min-w-0">
+                <div class="text-xs font-extrabold truncate">東洋バスナビ（バスロケーション）</div>
+                <div class="text-[11px] text-sky-600 truncate">リアルタイムの現在位置・接近情報</div>
+              </div>
+            </div>
+            <svg class="w-4 h-4 text-sky-500 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+          </a>
+
+          <a href="https://www.toyo-bus.co.jp/" target="_blank" rel="noopener noreferrer" class="flex items-center justify-between p-4 rounded-2xl bg-white border border-slate-200 text-slate-900 hover:bg-slate-50 active:scale-[0.99] transition shadow-xs">
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="w-9 h-9 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center font-extrabold text-xs shrink-0">公式</span>
+              <div class="min-w-0">
+                <div class="text-xs font-extrabold truncate">東洋バス 公式サイト</div>
+                <div class="text-[11px] text-slate-500 truncate">ダイヤ改正・運休のお知らせ</div>
+              </div>
+            </div>
+            <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+          </a>
+
+          <a href="https://town.yukarigaoka.jp/life-guide/koala-bus/" target="_blank" rel="noopener noreferrer" class="flex items-center justify-between p-4 rounded-2xl bg-white border border-emerald-200 text-emerald-950 hover:bg-emerald-50 active:scale-[0.99] transition shadow-xs">
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="w-9 h-9 rounded-xl bg-koala text-white flex items-center justify-center font-black text-xs shrink-0">山万</span>
+              <div class="min-w-0">
+                <div class="text-xs font-extrabold truncate">山万こあらバス 運行案内・位置情報</div>
+                <div class="text-[11px] text-emerald-600 truncate">ユーカリが丘公式ページ</div>
+              </div>
+            </div>
+            <svg class="w-4 h-4 text-emerald-500 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+          </a>
+        </div>
+
+        <!-- Notes & Tips -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 shadow-xs">
+          <h3 class="text-xs font-extrabold text-slate-900">ダイヤ・乗り継ぎのワンポイント</h3>
+          <ul class="space-y-2 text-[11px] text-slate-600 leading-relaxed list-disc pl-4">
+            <li><strong>お盆・年末年始</strong>：8/13〜8/15 および 12/29〜1/4 は<strong>日曜・祝日ダイヤ</strong>で運行します（本アプリで自動判定）。</li>
+            <li><strong>勝田台駅での乗り換え</strong>：東洋バス「勝田台駅北口」と山万こあらバス「勝田台駅入口」の間は徒歩移動が必要です。標準では<strong>5分</strong>に設定していますが、設定タブから調整できます。</li>
+            <li><strong>遅延補正の使い方</strong>：公式バスロケで遅れを確認したら、ナビ画面の「+3分〜+15分」をタップするだけで勝田台での乗継便が自動再計算されます。</li>
+            <li><strong>東洋バス「も」印について</strong>：西工団発（土曜16:57）は勝田台駅北口へ行かないため乗り継ぎ対象外です。一方、勝田台駅北口発（土曜16:51）は西工団を経由するため帰り便として乗車可能です。</li>
+            <li><strong>収録ダイヤ</strong>：2026年02月01日改正データ。</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           TAB 4: 設定・シミュレーション
+      ========================================================== -->
+      <section id="tab-settings" class="tab-section hidden space-y-4">
+        <div>
+          <h2 class="text-sm font-extrabold text-slate-900">設定・時刻シミュレーション</h2>
+          <p class="text-[11px] text-slate-500 mt-0.5">朝夕のダイヤ確認や所要時間の微調整ができます</p>
+        </div>
+
+        <!-- Time Simulation Card -->
+        <div class="p-4 rounded-2xl bg-orange-50/90 border border-orange-200 space-y-3 shadow-xs">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-orange-950 flex items-center gap-1.5">
+              <svg class="w-4 h-4 text-orange-600" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              時刻シミュレーション
+            </span>
+            <button id="btn-sim-reset" type="button" class="text-[11px] font-bold text-orange-700 underline underline-offset-2">
+              現在時刻に戻す
+            </button>
+          </div>
+
+          <!-- 4 One-Tap Presets -->
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" data-sim-preset="2026-12-07T07:15" class="sim-preset py-2 px-2.5 rounded-xl bg-white border border-orange-200 text-xs font-bold text-slate-800 active:scale-95 shadow-2xs">平日 朝 07:15</button>
+            <button type="button" data-sim-preset="2026-12-07T17:10" class="sim-preset py-2 px-2.5 rounded-xl bg-white border border-orange-200 text-xs font-bold text-slate-800 active:scale-95 shadow-2xs">平日 夕 17:10</button>
+            <button type="button" data-sim-preset="2026-12-05T16:15" class="sim-preset py-2 px-2.5 rounded-xl bg-white border border-orange-200 text-xs font-bold text-slate-800 active:scale-95 shadow-2xs">土曜 夕 16:15</button>
+            <button type="button" data-sim-preset="2026-12-06T18:00" class="sim-preset py-2 px-2.5 rounded-xl bg-white border border-orange-200 text-xs font-bold text-slate-800 active:scale-95 shadow-2xs">日曜 18:00</button>
+          </div>
+
+          <!-- Custom Date & Time Picker -->
+          <div class="pt-1 space-y-2">
+            <label for="sim-datetime-input" class="block text-[11px] font-bold text-orange-900">任意の日時を指定</label>
+            <div class="flex items-center gap-2">
+              <input id="sim-datetime-input" type="datetime-local" class="flex-1 h-10 px-3 rounded-xl bg-white border border-orange-300 text-xs font-bold text-slate-900 tabular-nums" />
+              <button id="btn-sim-apply" type="button" class="h-10 px-4 rounded-xl bg-orange-600 text-white text-xs font-bold active:scale-95 shadow-xs shrink-0">適用</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Travel & Transfer Time Settings Card -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-4 shadow-xs">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-extrabold text-slate-900">乗り換え・所要時間の調整</h3>
+            <button id="btn-reset-settings" type="button" class="text-[11px] font-bold text-sky-600 hover:text-sky-800 underline underline-offset-2">
+              初期値に戻す
+            </button>
+          </div>
+
+          <!-- Transfer Minutes -->
+          <div class="space-y-1">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold text-slate-700">勝田台 乗り換え必要時間</span>
+              <span class="font-extrabold text-sky-700 tabular-nums"><span id="val-transfer">5</span> 分</span>
+            </div>
+            <input id="input-transfer" type="range" min="0" max="15" value="5" class="w-full accent-sky-600" />
+          </div>
+
+          <!-- 西工団→勝田台 (午前・大師前経由) -->
+          <div class="space-y-1">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold text-slate-700">西工団→勝田台（午前・大師前経由）</span>
+              <span class="font-extrabold text-sky-700 tabular-nums"><span id="val-daishi">6</span> 分</span>
+            </div>
+            <input id="input-daishi" type="range" min="3" max="20" value="6" class="w-full accent-sky-600" />
+          </div>
+
+          <!-- 西工団→勝田台 (午後・工業団地第二) -->
+          <div class="space-y-1">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold text-slate-700">西工団→勝田台（午後・循環）</span>
+              <span class="font-extrabold text-sky-700 tabular-nums"><span id="val-kogyo">10</span> 分</span>
+            </div>
+            <input id="input-kogyo" type="range" min="4" max="25" value="10" class="w-full accent-sky-600" />
+          </div>
+
+          <!-- 勝田台→西工団 (午前・外循) -->
+          <div class="space-y-1">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold text-slate-700">勝田台→西工団（午前・外循）</span>
+              <span class="font-extrabold text-sky-700 tabular-nums"><span id="val-gaijun">7</span> 分</span>
+            </div>
+            <input id="input-gaijun" type="range" min="3" max="20" value="7" class="w-full accent-sky-600" />
+          </div>
+
+          <!-- 勝田台→西工団 (午後・内循等) -->
+          <div class="space-y-1">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold text-slate-700">勝田台→西工団（午後・内循/西/も）</span>
+              <span class="font-extrabold text-sky-700 tabular-nums"><span id="val-naijun">6</span> 分</span>
+            </div>
+            <input id="input-naijun" type="range" min="3" max="20" value="6" class="w-full accent-sky-600" />
+          </div>
+
+          <!-- 勝田台⇔八千代松陰高校前 -->
+          <div class="space-y-1">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold text-slate-700">勝田台 ⇔ 八千代松陰高校前</span>
+              <span class="font-extrabold text-shoin tabular-nums"><span id="val-shoin">15</span> 分</span>
+            </div>
+            <input id="input-shoin" type="range" min="8" max="30" value="15" class="w-full accent-indigo-600" />
+          </div>
+
+          <p class="text-[11px] text-slate-500 bg-slate-50 rounded-xl p-2.5 leading-relaxed">
+            ※ 設定値は自動保存されます。山万こあらバスは時刻表どおり <strong>行き8分・帰り13分</strong> で固定計算しています。
+          </p>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Bottom Fixed Navigation Bar (4 Tabs) -->
+    <nav class="glass-nav fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[480px] z-30 border-t border-slate-200/80 px-2 pt-2">
+      <div class="grid grid-cols-4 gap-1">
+        <button type="button" data-tab="navi" class="nav-btn flex flex-col items-center justify-center py-1 rounded-xl transition">
+          <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
+          <span class="text-[10px] font-bold">ナビ</span>
+        </button>
+        <button type="button" data-tab="timetables" class="nav-btn flex flex-col items-center justify-center py-1 rounded-xl transition">
+          <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+          <span class="text-[10px] font-bold">全時刻表</span>
+        </button>
+        <button type="button" data-tab="info" class="nav-btn flex flex-col items-center justify-center py-1 rounded-xl transition">
+          <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          <span class="text-[10px] font-bold">運行情報</span>
+        </button>
+        <button type="button" data-tab="settings" class="nav-btn flex flex-col items-center justify-center py-1 rounded-xl transition">
+          <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          <span class="text-[10px] font-bold">設定</span>
+        </button>
+      </div>
+    </nav>
+
   </div>
 
   <script>
-    // ==========================================
-    // 1. サンプルダイヤ設定（既存の配列に差し替え可）
-    // ==========================================
-    const MIN_TRANSFER_MIN = 3; // 勝田台での最低乗換時間（分）
-    const WARN_TRANSFER_MIN = 4; // 「ギリギリ」警告を出す上限（分）
+    /********************************************************************
+     * 1. COMPLETE TIMETABLE DATA (2026年02月01日改正)
+     * ダイヤ種別キーは 'weekday' | 'saturday' | 'holiday' で完全統一
+     ********************************************************************/
 
-    // 第1区間（例：西公団 → 勝田台）の現在選択中の便
-    const currentLeg1 = {
-      route: "西公団 → 勝田台",
-      dep: "07:12",
-      arr: "07:24"
+    // Helper: { 6: [10, 30] } -> ["06:10", "06:30"]
+    function expandHourlyMap(hourMap) {
+      const result = [];
+      Object.keys(hourMap)
+        .map(Number)
+        .sort((a, b) => a - b)
+        .forEach((h) => {
+          hourMap[h].forEach((m) => {
+            result.push(`${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`);
+          });
+        });
+      return result;
+    }
+
+    // ■ 1. 山万こあらバス（山万勝田台循環線）
+    const KOALA_DATA = {
+      outbound: {
+        weekday: [
+          ["06:22","06:30"], ["06:42","06:50"], ["07:22","07:30"], ["07:42","07:50"],
+          ["08:22","08:30"], ["08:42","08:50"], ["09:52","10:00"], ["10:47","10:55"],
+          ["11:42","11:50"], ["12:32","12:40"], ["13:42","13:50"], ["14:37","14:45"],
+          ["15:32","15:40"], ["16:27","16:35"], ["17:22","17:30"], ["18:22","18:30"],
+          ["19:22","19:30"], ["20:22","20:30"], ["21:22","21:30"]
+        ],
+        weekend: [
+          ["06:42","06:50"], ["07:42","07:50"], ["08:42","08:50"], ["09:42","09:50"],
+          ["11:02","11:10"], ["12:07","12:15"], ["12:52","13:00"], ["13:52","14:00"],
+          ["14:47","14:55"], ["15:42","15:50"], ["16:47","16:55"], ["17:57","18:05"],
+          ["19:12","19:20"], ["20:22","20:30"]
+        ]
+      },
+      inbound: {
+        weekday: [
+          ["06:30","06:43"], ["06:50","07:03"], ["07:30","07:43"], ["07:50","08:03"],
+          ["08:30","08:43"], ["08:50","09:03"], ["10:00","10:13"], ["10:55","11:08"],
+          ["11:50","12:03"], ["12:40","12:53"], ["13:50","14:03"], ["14:45","14:58"],
+          ["15:40","15:53"], ["16:35","16:48"], ["17:30","17:43"], ["18:30","18:43"],
+          ["19:30","19:43"], ["20:30","20:43"], ["21:30","21:43"]
+        ],
+        weekend: [
+          ["06:50","07:03"], ["07:50","08:03"], ["08:50","09:03"], ["09:50","10:03"],
+          ["11:10","11:23"], ["12:15","12:28"], ["13:00","13:13"], ["14:00","14:13"],
+          ["14:55","15:08"], ["15:50","16:03"], ["16:55","17:08"], ["18:05","18:18"],
+          ["19:20","19:33"], ["20:30","20:43"]
+        ]
+      }
     };
 
-    // 第2区間（例：勝田台 → 八千代松陰高校前）の時刻表
-    const leg2Timetable = [
-      { dep: "07:28", arr: "07:43" },
-      { dep: "07:35", arr: "07:50" },
-      { dep: "07:45", arr: "08:00" },
-      { dep: "07:55", arr: "08:10" }
+    // ■ 2. 東洋バス（行き①：西工団発 → 勝田台駅北口行き）
+    const TOYO_NISHIKODAN_OUT = {
+      weekday: expandHourlyMap({
+        5: [50], 6: [11,33,45,58], 7: [10,22,34,47,56], 8: [10,40], 9: [10,40], 10: [10,40], 11: [10,40],
+        12: [19,49], 13: [19,49], 14: [19,49], 15: [19,49], 16: [39], 17: [9,39], 18: [9,39,54], 19: [24,49], 20: [17,42], 21: [7]
+      }),
+      saturday: expandHourlyMap({
+        6: [42], 7: [7,32], 8: [0,30,47], 9: [0,30], 10: [0,30], 11: [10,40],
+        12: [9,39], 13: [9,49], 14: [19,49], 15: [19,49], 16: [29], // 16:57は「も」で乗継対象外
+        17: [29,59], 18: [29,59], 19: [27,52]
+      }),
+      holiday: expandHourlyMap({
+        7: [20], 8: [20,45], 9: [40], 10: [25], 11: [25],
+        12: [24], 13: [24], 14: [24], 15: [24], 16: [24], 17: [39], 18: [39], 19: [9]
+      })
+    };
+
+    // ■ 3. 東洋バス（行き②：勝田台駅発 → 米本団地行き [八千代松陰高校前経由]）
+    const TOYO_SHOIN_OUT = {
+      weekday: expandHourlyMap({
+        6: [10,30,45], 7: [0,12,23,34,44,55], 8: [5,16,28,43,58],
+        9: [13,28,43,58], 10: [13,28,43,58], 11: [13,28,43,58], 12: [13,28,43,58],
+        13: [13,28,43,58], 14: [13,28,43,58], 15: [13,28,43,58], 16: [15,30,45],
+        17: [0,15,30,40,50], 18: [0,15,30,45], 19: [0,15,30,45], 20: [0,15,35,55],
+        21: [15,41], 22: [5,36]
+      }),
+      saturday: expandHourlyMap({
+        6: [23,43], 7: [5,25,40,55], 8: [10,25,40,55], 9: [18,38,58],
+        10: [13,28,43,58], 11: [13,28,43,58], 12: [13,28,43,58], 13: [13,28,43,58],
+        14: [13,28,43,58], 15: [13,28,43,58], 16: [15,30,45], 17: [0,15,30,45],
+        18: [0,15,30,45], 19: [0,13,28,45], 20: [5,25,45], 21: [5,23,39], 22: [5,27]
+      }),
+      holiday: expandHourlyMap({
+        6: [23,50], 7: [10,25,40,55], 8: [10,25,45], 9: [5,28,43,58],
+        10: [13,28,43,58], 11: [13,28,43,58], 12: [13,28,43,58], 13: [13,28,43,58],
+        14: [13,28,43,58], 15: [13,28,43,58], 16: [15,30,45], 17: [0,15,30,45],
+        18: [0,15,30,50], 19: [8,28,45], 20: [5,23,50], 21: [14,39], 22: [5]
+      })
+    };
+
+    // ■ 4. 東洋バス（帰り①：八千代松陰高校前発 → 勝田台駅行き）
+    const TOYO_SHOIN_IN = {
+      weekday: expandHourlyMap({
+        5: [53], 6: [13,28,41,51], 7: [1,12,22,33,43,54],
+        8: [6,21,36,51], 9: [6,21,36,51], 10: [6,21,36,51], 11: [6,21,36,51],
+        12: [6,21,36,51], 13: [6,21,36,51], 14: [6,21,36,51], 15: [6,21,36,51],
+        16: [6,21,36,51], 17: [6,16,26,36,51], 18: [6,21,36,51], 19: [8,23,38,56],
+        20: [16,36,58], 21: [24,48], 22: [19]
+      }),
+      saturday: expandHourlyMap({
+        6: [6,26,46], 7: [6,21,36,51], 8: [6,21,36,56], 9: [16,36,51],
+        10: [6,21,36,51], 11: [6,21,36,51], 12: [6,21,36,51], 13: [6,21,36,51],
+        14: [6,21,36,51], 15: [6,21,36,51], 16: [6,21,36,51], 17: [6,21,36,51],
+        18: [6,21,36,51], 19: [6,26,46], 20: [6,26,48], 21: [6,22,48], 22: [10]
+      }),
+      holiday: expandHourlyMap({
+        6: [6,31,51], 7: [6,21,36,51], 8: [6,26,46], 9: [6,21,36,51],
+        10: [6,21,36,51], 11: [6,21,36,51], 12: [6,21,36,51], 13: [6,21,36,51],
+        14: [6,21,36,51], 15: [6,21,36,51], 16: [6,21,36,51], 17: [6,21,36,51],
+        18: [6,26,46], 19: [6,26,46], 20: [6,31,56], 21: [22,48]
+      })
+    };
+
+    // ■ 5. 東洋バス（帰り②：勝田台駅北口発 → 西工団行き [勝田台駅北口循環線]）
+    function expandLabeledMap(hourMap) {
+      const result = [];
+      Object.keys(hourMap)
+        .map(Number)
+        .sort((a, b) => a - b)
+        .forEach((h) => {
+          hourMap[h].forEach(([m, label]) => {
+            result.push({
+              time: `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`,
+              label
+            });
+          });
+        });
+      return result;
+    }
+
+    const TOYO_KATSUTA_IN = {
+      weekday: expandLabeledMap({
+        6: [[4,"外循"],[26,"外循"],[51,"外循"]],
+        7: [[15,"外循"],[27,"外循"],[49,"外循"]],
+        8: [[3,"外循"],[33,"外循"]],
+        9: [[3,"外循"],[33,"外循"]],
+        10: [[3,"外循"],[33,"外循"]],
+        11: [[3,"外循"],[33,"外循"]],
+        12: [[13,"内循"],[43,"内循"]],
+        13: [[13,"内循"],[43,"内循"]],
+        14: [[13,"内循"],[43,"内循"]],
+        15: [[13,"内循"],[43,"内循"]],
+        16: [[13,"西"],[33,"内循"]],
+        17: [[3,"内循"],[33,"内循"]],
+        18: [[3,"内循"],[33,"内循"],[48,"内循"]],
+        19: [[3,"西"],[18,"内循"],[43,"内循"]],
+        20: [[11,"内循"],[36,"内循"]],
+        21: [[1,"内循"],[23,"西"]]
+      }),
+      saturday: expandLabeledMap({
+        7: [[53,"外循"]],
+        8: [[23,"外循"],[53,"外循"]],
+        9: [[23,"外循"],[53,"外循"]],
+        10: [[23,"外循"]],
+        11: [[3,"外循"],[33,"外循"]],
+        12: [[3,"内循"],[33,"内循"]],
+        13: [[3,"内循"],[43,"内循"]],
+        14: [[13,"内循"],[43,"内循"]],
+        15: [[13,"内循"],[43,"内循"]],
+        16: [[23,"内循"],[51,"も"]],
+        17: [[23,"内循"],[53,"内循"]],
+        18: [[23,"内循"],[53,"内循"]],
+        19: [[21,"内循"],[46,"内循"]],
+        20: [[8,"西"]]
+      }),
+      holiday: expandLabeledMap({
+        8: [[38,"外循"]],
+        9: [[33,"外循"]],
+        10: [[18,"外循"]],
+        11: [[18,"外循"]],
+        12: [[18,"内循"]],
+        13: [[18,"内循"]],
+        14: [[18,"内循"]],
+        15: [[18,"内循"]],
+        16: [[18,"内循"]],
+        17: [[33,"内循"]],
+        18: [[33,"内循"]],
+        19: [[3,"内循"],[33,"西"]]
+      })
+    };
+
+    // 2026年・2027年 日本の祝日・振替休日・国民の休日（YYYY-MM-DD）
+    const JP_HOLIDAYS = new Set([
+      // 2026
+      "2026-01-01","2026-01-12","2026-02-11","2026-02-23","2026-03-20",
+      "2026-04-29","2026-05-03","2026-05-04","2026-05-05","2026-05-06",
+      "2026-07-20","2026-08-11","2026-09-21","2026-09-22","2026-09-23",
+      "2026-10-12","2026-11-03","2026-11-23",
+      // 2027
+      "2027-01-01","2027-01-11","2027-02-11","2027-02-23","2027-03-21",
+      "2027-03-22","2027-04-29","2027-05-03","2027-05-04","2027-05-05",
+      "2027-07-19","2027-08-11","2027-09-20","2027-09-23","2027-10-11",
+      "2027-11-03","2027-11-23"
+    ]);
+
+    // GPS Areas (radius 2.5km)
+    const GPS_AREAS = [
+      { key: "home", lat: 35.7240, lng: 140.1450, label: "自宅エリア（西工団・西ユーカリ）", mode: "outbound" },
+      { key: "station", lat: 35.7176, lng: 140.1257, label: "勝田台駅エリア", mode: "katsutadai" },
+      { key: "school", lat: 35.7510, lng: 140.1260, label: "八千代松陰高校エリア", mode: "inbound" }
     ];
 
-    let delayMinutes = 0;
+    const DEFAULT_SETTINGS = {
+      transferMin: 5,
+      daishiMin: 6,
+      kogyoMin: 10,
+      gaijunMin: 7,
+      naijunMin: 6,
+      shoinMin: 15
+    };
 
-    // ==========================================
-    // 2. 時刻変換ユーティリティ（分単位で計算）
-    // ==========================================
-    function toMin(hhmm) {
+    const STORAGE_KEY = "katsutadai_bus_navi_v3";
+    const WEEKDAY_JA = ["日", "月", "火", "水", "木", "金", "土"];
+
+    /********************************************************************
+     * 2. APP STATE & PERSISTENCE
+     ********************************************************************/
+    const state = {
+      activeTab: "navi", // 'navi' | 'timetables' | 'info' | 'settings'
+      naviMode: "outbound", // 'outbound' | 'inbound' | 'katsutadai'
+      katsutaDir: "toShoin", // 'toShoin' | 'toHome'
+      dayMode: "auto", // 'auto' | 'weekday' | 'saturday' | 'holiday'
+      outboundFilter: "all", // 'all' | 'toyo' | 'koala'
+      delayMin: 0, // 0 | 3 | 5 | 10 | 15 (セッション中のみ保持・誤認防止)
+      showAllOutbound: false,
+      showAllInbound: false,
+      selectedTimetable: "toyo_nishi_out",
+      simDate: null, // Date object when simulating, null for real-time
+      settings: { ...DEFAULT_SETTINGS }
+    };
+
+    function loadSettings() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        Object.keys(DEFAULT_SETTINGS).forEach((k) => {
+          if (typeof parsed[k] === "number") state.settings[k] = parsed[k];
+        });
+      } catch (e) {
+        console.warn("Settings load failed:", e);
+      }
+    }
+
+    function saveSettings() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.settings));
+      } catch (e) {
+        console.warn("Settings save failed:", e);
+      }
+    }
+
+    /********************************************************************
+     * 3. STRICT DATE, DAY-TYPE & TIME UTILITIES
+     ********************************************************************/
+    function getActiveDate() {
+      return state.simDate ? new Date(state.simDate.getTime()) : new Date();
+    }
+
+    function toMinutes(hhmm) {
       const [h, m] = hhmm.split(":").map(Number);
       return h * 60 + m;
     }
 
-    function toHHMM(totalMin) {
-      const normalized = ((totalMin % 1440) + 1440) % 1440;
-      const h = String(Math.floor(normalized / 60)).padStart(2, "0");
-      const m = String(normalized % 60).padStart(2, "0");
-      return `${h}:${m}`;
+    function fromMinutes(totalMin) {
+      const norm = ((totalMin % 1440) + 1440) % 1440;
+      const h = Math.floor(norm / 60);
+      const m = norm % 60;
+      return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
     }
 
-    // ==========================================
-    // 3. 勝田台 乗換再計算ロジック（ここを既存アプリへ移植）
-    // ==========================================
-    function recalculateTransfer(leg1, leg2List, delayMin) {
-      const scheduledArr = toMin(leg1.arr);
-      const actualDep = toMin(leg1.dep) + delayMin;
-      const actualArr = scheduledArr + delayMin;
+    function detectAutoDayType(date) {
+      const y = date.getFullYear();
+      const m = date.getMonth() + 1;
+      const d = date.getDate();
+      const dow = date.getDay(); // 0=Sun, 6=Sat
+      const iso = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 
-      // 定刻通りだった場合の本来乗るはずの便
-      const originalNext = leg2List.find(
-        (bus) => toMin(bus.dep) >= scheduledArr + MIN_TRANSFER_MIN
-      );
+      const isObon = m === 8 && d >= 13 && d <= 15;
+      const isNewYear = (m === 12 && d >= 29) || (m === 1 && d <= 4);
 
-      // 遅延を反映したあとに乗れる最短の便
-      const actualNext = leg2List.find(
-        (bus) => toMin(bus.dep) >= actualArr + MIN_TRANSFER_MIN
-      );
-
-      // 元の便を逃して後続便にズレたか判定
-      const missedOriginal =
-        originalNext && (!actualNext || originalNext.dep !== actualNext.dep);
-
-      const waitMin = actualNext ? toMin(actualNext.dep) - actualArr : null;
-
-      return {
-        leg1: {
-          route: leg1.route,
-          scheduledDep: leg1.dep,
-          scheduledArr: leg1.arr,
-          actualDep: toHHMM(actualDep),
-          actualArr: toHHMM(actualArr)
-        },
-        originalNext,
-        actualNext,
-        missedOriginal,
-        waitMin
-      };
+      if (isObon || isNewYear) return "holiday";
+      if (JP_HOLIDAYS.has(iso)) return "holiday";
+      if (dow === 0) return "holiday";
+      if (dow === 6) return "saturday";
+      return "weekday";
     }
 
-    // ==========================================
-    // 4. 画面描画
-    // ==========================================
-    function render() {
-      const res = recalculateTransfer(currentLeg1, leg2Timetable, delayMinutes);
-      const container = document.getElementById("transferResult");
+    function getEffectiveDayType() {
+      if (state.dayMode === "auto") {
+        return detectAutoDayType(getActiveDate());
+      }
+      return state.dayMode;
+    }
 
-      // 乗換バーのスタイルとメッセージ決定
-      let statusClass = "status-ok";
-      let statusTitle = "";
-      let missedNoteHtml = "";
+    function getKoalaKey(dayType) {
+      return dayType === "weekday" ? "weekday" : "weekend";
+    }
 
-      if (!res.actualNext) {
-        statusClass = "status-alert";
-        statusTitle = "勝田台 乗換：接続する後続便がありません";
-      } else if (res.missedOriginal) {
-        statusClass = "status-alert";
-        statusTitle = `勝田台 乗換：次便へ自動切替（待ち ${res.waitMin}分）`;
-        missedNoteHtml = `<div class="missed-note">※定刻接続の ${res.originalNext.dep} 発は乗継不可</div>`;
-      } else if (res.waitMin <= WARN_TRANSFER_MIN) {
-        statusClass = "status-warn";
-        statusTitle = `勝田台 乗換：ギリギリ（余裕 ${res.waitMin}分）`;
+    function getDayLabel(dayType) {
+      if (dayType === "weekday") return "平日";
+      if (dayType === "saturday") return "土曜";
+      return "日祝";
+    }
+
+    function getCurrentMinutes() {
+      const d = getActiveDate();
+      return d.getHours() * 60 + d.getMinutes();
+    }
+
+    function formatDateTimeInput(date) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, "0");
+      const d = String(date.getDate()).padStart(2, "0");
+      const hh = String(date.getHours()).padStart(2, "0");
+      const mm = String(date.getMinutes()).padStart(2, "0");
+      return `${y}-${m}-${d}T${hh}:${mm}`;
+    }
+
+    function formatCountdown(diffMin) {
+      if (diffMin <= 0) return { text: "まもなく発車", urgent: true };
+      if (diffMin <= 5) return { text: `あと${diffMin}分`, urgent: true };
+      if (diffMin < 60) return { text: `あと${diffMin}分`, urgent: false };
+      const h = Math.floor(diffMin / 60);
+      const m = diffMin % 60;
+      return { text: m === 0 ? `あと${h}時間` : `あと${h}時間${m}分`, urgent: false };
+    }
+
+    function getKatsutaInTravelMin(label) {
+      return label === "外循" ? state.settings.gaijunMin : state.settings.naijunMin;
+    }
+
+    /********************************************************************
+     * 4. TOAST NOTIFICATION
+     ********************************************************************/
+    let toastTimer = null;
+    function showToast(message, type = "info") {
+      const container = document.getElementById("toast-container");
+      const msgEl = document.getElementById("toast-msg");
+      const iconEl = document.getElementById("toast-icon");
+
+      msgEl.textContent = message;
+      if (type === "success") {
+        iconEl.innerHTML = `<svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>`;
+      } else if (type === "error") {
+        iconEl.innerHTML = `<svg class="w-4 h-4 text-rose-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`;
       } else {
-        statusClass = "status-ok";
-        statusTitle = `勝田台 乗換：余裕あり（待ち ${res.waitMin}分）`;
+        iconEl.innerHTML = `<svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`;
       }
 
-      const delayInfoHtml =
-        delayMinutes > 0
-          ? `<span class="scheduled-strike">${res.leg1.scheduledDep}→${res.leg1.scheduledArr}</span>
-             <span class="delay-badge">+${delayMinutes}分遅れ</span>`
-          : "";
-
-      const leg2Html = res.actualNext
-        ? `<div class="time-row">
-             <span>${res.actualNext.dep} 発</span>
-             <span style="font-size:14px; color:var(--muted); font-weight:600;">
-               → ${res.actualNext.arr} 着
-             </span>
-           </div>`
-        : `<div class="time-row" style="font-size:15px; color:#991b1b;">本日の接続便終了</div>`;
-
-      container.innerHTML = `
-        <div class="leg-box">
-          <div class="leg-label">第1区間：${res.leg1.route}</div>
-          <div class="time-row">
-            <span>${res.leg1.actualDep} → ${res.leg1.actualArr}</span>
-          </div>
-          <div style="margin-top:4px;">${delayInfoHtml}</div>
-        </div>
-
-        <div class="transfer-bar ${statusClass}">
-          <div>${statusTitle}</div>
-          ${missedNoteHtml}
-        </div>
-
-        <div class="leg-box">
-          <div class="leg-label">第2区間：勝田台 → 八千代松陰高校前</div>
-          ${leg2Html}
-        </div>
-      `;
+      container.classList.remove("hidden");
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => container.classList.add("hidden"), 3000);
     }
 
-    // ==========================================
-    // 5. ワンタップ遅延ボタンのイベント処理
-    // ==========================================
-    document.getElementById("delayPills").addEventListener("click", (e) => {
-      const btn = e.target.closest(".delay-btn");
-      if (!btn) return;
+    /********************************************************************
+     * 5. GPS AUTO-AREA DETECTION
+     ********************************************************************/
+    function haversineMeters(lat1, lng1, lat2, lng2) {
+      const R = 6371000;
+      const toRad = (deg) => (deg * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLng = toRad(lng2 - lng1);
+      const a =
+        Math.sin(dLat / 2) ** 2 +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+      return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+    }
 
-      delayMinutes = Number(btn.dataset.delay);
+    function formatDistance(meters) {
+      return meters < 1000 ? `約${meters}m` : `約${(meters / 1000).toFixed(1)}km`;
+    }
 
-      // アクティブ状態の更新
-      document.querySelectorAll(".delay-btn").forEach((b) => {
-        b.classList.remove("active", "is-delayed");
+    function applyTimeFallbackMode() {
+      const hour = getActiveDate().getHours();
+      state.naviMode = hour <= 12 ? "outbound" : "inbound";
+      state.katsutaDir = hour <= 12 ? "toShoin" : "toHome";
+    }
+
+    function runGpsDetection(silent = false) {
+      if (!("geolocation" in navigator)) {
+        if (!silent) showToast("この端末では位置情報が利用できません", "error");
+        return;
+      }
+
+      const gpsBar = document.getElementById("gps-status-bar");
+      const gpsText = document.getElementById("gps-status-text");
+      if (!silent) {
+        gpsBar.classList.remove("hidden");
+        gpsText.textContent = "現在地を取得中...";
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const { latitude, longitude } = pos.coords;
+          const ranked = GPS_AREAS.map((area) => ({
+            ...area,
+            dist: haversineMeters(latitude, longitude, area.lat, area.lng)
+          })).sort((a, b) => a.dist - b.dist);
+
+          const nearest = ranked[0];
+          if (nearest.dist <= 2500) {
+            state.naviMode = nearest.mode;
+            state.delayMin = 0;
+            if (nearest.mode === "katsutadai") {
+              state.katsutaDir = getActiveDate().getHours() <= 12 ? "toShoin" : "toHome";
+            }
+            gpsBar.classList.remove("hidden");
+            gpsText.textContent = `現在地：${nearest.label}（${formatDistance(nearest.dist)}）`;
+            switchTab("navi");
+            if (!silent) showToast(`${nearest.label}を検出しました`, "success");
+          } else {
+            applyTimeFallbackMode();
+            state.delayMin = 0;
+            gpsBar.classList.remove("hidden");
+            gpsText.textContent = `エリア外（最寄り：${nearest.label} ${formatDistance(nearest.dist)}）`;
+            renderAll();
+            if (!silent) showToast("エリア外のため時間帯モードを適用しました", "info");
+          }
+        },
+        (err) => {
+          if (!silent) {
+            gpsBar.classList.add("hidden");
+            showToast(err.code === 1 ? "位置情報の許可がオフです" : "現在地を取得できませんでした", "error");
+          }
+        },
+        { enableHighAccuracy: true, timeout: 7000, maximumAge: 30000 }
+      );
+    }
+
+    /********************************************************************
+     * 6. TRANSFER CALCULATION LOGIC (WITH DELAY RECALCULATION)
+     ********************************************************************/
+    // 行き：西工団(東洋) & 西ユーカリ入口(こあら) → 勝田台 → 八千代松陰高校前
+    function buildOutboundTrips(dayType, delayMin = 0) {
+      const trips = [];
+
+      // 1) 東洋バス：西工団発
+      TOYO_NISHIKODAN_OUT[dayType].forEach((t) => {
+        const dep = toMinutes(t);
+        const hour = Number(t.split(":")[0]);
+        const isMorning = hour <= 11;
+        const travelMin = isMorning ? state.settings.daishiMin : state.settings.kogyoMin;
+        const arr = dep + travelMin;
+        trips.push({
+          company: "toyo",
+          companyName: "東洋バス",
+          stopName: "西工団",
+          routeBadge: isMorning ? "大師前経由" : "工業団地第二",
+          depStr: t,
+          depMin: dep,
+          arrMin: arr,
+          arrStr: fromMinutes(arr),
+          actualDepMin: dep + delayMin,
+          actualDepStr: fromMinutes(dep + delayMin),
+          actualArrMin: arr + delayMin,
+          actualArrStr: fromMinutes(arr + delayMin),
+          travelMin
+        });
       });
-      btn.classList.add("active");
-      if (delayMinutes > 0) btn.classList.add("is-delayed");
 
-      render();
-    });
+      // 2) こあらバス：西ユーカリ入口発
+      const koalaKey = getKoalaKey(dayType);
+      KOALA_DATA.outbound[koalaKey].forEach(([depStr, arrStr]) => {
+        const dep = toMinutes(depStr);
+        const arr = toMinutes(arrStr);
+        trips.push({
+          company: "koala",
+          companyName: "こあらバス",
+          stopName: "西ユーカリ入口",
+          routeBadge: "勝田台循環線",
+          depStr,
+          depMin: dep,
+          arrMin: arr,
+          arrStr,
+          actualDepMin: dep + delayMin,
+          actualDepStr: fromMinutes(dep + delayMin),
+          actualArrMin: arr + delayMin,
+          actualArrStr: fromMinutes(arr + delayMin),
+          travelMin: arr - dep
+        });
+      });
 
-    // 初回描画
-    render();
+      trips.sort((a, b) => a.actualDepMin - b.actualDepMin);
+
+      // 3) 接続便：勝田台駅 → 八千代松陰高校前
+      const shoinList = TOYO_SHOIN_OUT[dayType].map((t) => ({ str: t, min: toMinutes(t) }));
+      const transferMin = state.settings.transferMin;
+
+      return trips.map((trip) => {
+        // 定刻通りだった場合の本来乗るはずの便
+        const origEarliest = trip.arrMin + transferMin;
+        const origIdx = shoinList.findIndex((b) => b.min >= origEarliest);
+        const origConn1 = origIdx >= 0 ? shoinList[origIdx] : null;
+
+        // 遅延を反映したあとに乗れる最短の便
+        const actualEarliest = trip.actualArrMin + transferMin;
+        const idx = shoinList.findIndex((b) => b.min >= actualEarliest);
+        const conn1 = idx >= 0 ? shoinList[idx] : null;
+        const conn2 = idx >= 0 && idx + 1 < shoinList.length ? shoinList[idx + 1] : null;
+
+        const missedOriginal =
+          delayMin > 0 && origConn1 && (!conn1 || origConn1.str !== conn1.str);
+        const waitMin = conn1 ? conn1.min - trip.actualArrMin : null;
+
+        return {
+          ...trip,
+          origConn1,
+          conn1,
+          conn2,
+          missedOriginal,
+          waitMin
+        };
+      });
+    }
+
+    // 帰り：八千代松陰高校前(東洋) → 勝田台 → 東洋(西工団) & こあら(西ユーカリ入口) 並列比較
+    function buildInboundTrips(dayType, delayMin = 0) {
+      const shoinMin = state.settings.shoinMin;
+      const transferMin = state.settings.transferMin;
+
+      const toyoReturnList = TOYO_KATSUTA_IN[dayType].map((item) => {
+        const depMin = toMinutes(item.time);
+        const travelMin = getKatsutaInTravelMin(item.label);
+        return {
+          depStr: item.time,
+          depMin,
+          arrMin: depMin + travelMin,
+          arrStr: fromMinutes(depMin + travelMin),
+          label: item.label,
+          travelMin
+        };
+      });
+
+      const koalaKey = getKoalaKey(dayType);
+      const koalaReturnList = KOALA_DATA.inbound[koalaKey].map(([depStr, arrStr]) => {
+        const depMin = toMinutes(depStr);
+        const arrMin = toMinutes(arrStr);
+        return {
+          depStr,
+          depMin,
+          arrMin,
+          arrStr,
+          travelMin: arrMin - depMin
+        };
+      });
+
+      return TOYO_SHOIN_IN[dayType].map((t) => {
+        const depMin = toMinutes(t);
+        const arrMin = depMin + shoinMin;
+        const actualDepMin = depMin + delayMin;
+        const actualArrMin = arrMin + delayMin;
+
+        const origEarliest = arrMin + transferMin;
+        const actualEarliest = actualArrMin + transferMin;
+
+        const origToyo = toyoReturnList.find((b) => b.depMin >= origEarliest) || null;
+        const origKoala = koalaReturnList.find((b) => b.depMin >= origEarliest) || null;
+
+        const toyoConn = toyoReturnList.find((b) => b.depMin >= actualEarliest) || null;
+        const koalaConn = koalaReturnList.find((b) => b.depMin >= actualEarliest) || null;
+
+        const missedToyo =
+          delayMin > 0 && origToyo && (!toyoConn || origToyo.depStr !== toyoConn.depStr)
+            ? origToyo.depStr
+            : null;
+        const missedKoala =
+          delayMin > 0 && origKoala && (!koalaConn || origKoala.depStr !== koalaConn.depStr)
+            ? origKoala.depStr
+            : null;
+
+        let toyoBadge = null;
+        let koalaBadge = null;
+        if (toyoConn && koalaConn) {
+          if (toyoConn.arrMin < koalaConn.arrMin) {
+            toyoBadge = "先着・おすすめ";
+            if (koalaConn.depMin < toyoConn.depMin) koalaBadge = "先発";
+          } else if (koalaConn.arrMin < toyoConn.arrMin) {
+            koalaBadge = "先着・おすすめ";
+            if (toyoConn.depMin < koalaConn.depMin) toyoBadge = "先発";
+          } else {
+            if (toyoConn.depMin <= koalaConn.depMin) toyoBadge = "先発";
+            else koalaBadge = "先発";
+          }
+        } else if (toyoConn) {
+          toyoBadge = "乗継可";
+        } else if (koalaConn) {
+          koalaBadge = "乗継可";
+        }
+
+        return {
+          depStr: t,
+          depMin,
+          arrMin,
+          arrStr: fromMinutes(arrMin),
+          actualDepMin,
+          actualDepStr: fromMinutes(actualDepMin),
+          actualArrMin,
+          actualArrStr: fromMinutes(actualArrMin),
+          missedToyo,
+          missedKoala,
+          toyoConn: toyoConn ? { ...toyoConn, waitMin: toyoConn.depMin - actualArrMin, badge: toyoBadge } : null,
+          koalaConn: koalaConn ? { ...koalaConn, waitMin: koalaConn.depMin - actualArrMin, badge: koalaBadge } : null
+        };
+      });
+    }
+
+    /********************************************************************
+     * 7. RENDER FUNCTIONS
+     ********************************************************************/
+    function renderHeader() {
+      const activeDate = getActiveDate();
+      const dayType = getEffectiveDayType();
+      const dayLabel = getDayLabel(dayType);
+
+      const y = activeDate.getFullYear();
+      const m = String(activeDate.getMonth() + 1).padStart(2, "0");
+      const d = String(activeDate.getDate()).padStart(2, "0");
+      const dow = WEEKDAY_JA[activeDate.getDay()];
+      const hhmm = fromMinutes(activeDate.getHours() * 60 + activeDate.getMinutes());
+
+      document.getElementById("header-date-str").textContent = `${y}/${m}/${d}(${dow})`;
+      document.getElementById("header-time-str").textContent = hhmm;
+
+      const badge = document.getElementById("header-schedule-badge");
+      badge.textContent = `${dayLabel}ダイヤ`;
+      if (dayType === "holiday") {
+        badge.className = "mt-0.5 inline-flex items-center gap-1 px-3 py-1 rounded-xl text-xs font-extrabold border bg-rose-50 text-rose-700 border-rose-200";
+      } else if (dayType === "saturday") {
+        badge.className = "mt-0.5 inline-flex items-center gap-1 px-3 py-1 rounded-xl text-xs font-extrabold border bg-sky-50 text-sky-700 border-sky-200";
+      } else {
+        badge.className = "mt-0.5 inline-flex items-center gap-1 px-3 py-1 rounded-xl text-xs font-extrabold border bg-slate-100 text-slate-800 border-slate-200";
+      }
+
+      // Simulation banner
+      const simBanner = document.getElementById("sim-banner");
+      if (state.simDate) {
+        simBanner.classList.remove("hidden");
+        document.getElementById("sim-banner-text").textContent =
+          `シミュレーション中：${y}/${m}/${d}(${dow}) ${hhmm}（${dayLabel}）`;
+      } else {
+        simBanner.classList.add("hidden");
+      }
+
+      // Day pills
+      document.querySelectorAll(".day-pill").forEach((btn) => {
+        const active = btn.dataset.day === state.dayMode;
+        btn.className = active
+          ? "day-pill flex-1 py-1.5 text-xs font-bold rounded-[10px] transition bg-white text-slate-900 shadow-xs"
+          : "day-pill flex-1 py-1.5 text-xs font-bold rounded-[10px] transition text-slate-500 hover:text-slate-700";
+      });
+
+      // Shared labels
+      document.querySelectorAll(".js-transfer-label").forEach((el) => (el.textContent = state.settings.transferMin));
+      document.querySelectorAll(".js-shoin-min-label").forEach((el) => (el.textContent = state.settings.shoinMin));
+    }
+
+    function renderDelayBar() {
+      const card = document.getElementById("delay-control-card");
+      const dot = document.getElementById("delay-status-dot");
+      const labelEl = document.getElementById("delay-control-label");
+      const isDelayed = state.delayMin > 0;
+
+      const modeLabels = {
+        outbound: "第1区間の遅れ（自宅側→勝田台）",
+        inbound: "第1区間の遅れ（松陰→勝田台）",
+        katsutadai: "勝田台発バスの遅れを反映"
+      };
+      labelEl.textContent = isDelayed
+        ? `+${state.delayMin}分遅れで再計算中`
+        : modeLabels[state.naviMode];
+
+      card.className = isDelayed
+        ? "p-3 rounded-2xl bg-rose-50/80 border border-rose-300 shadow-xs space-y-2 transition"
+        : "p-3 rounded-2xl bg-white border border-slate-200/90 shadow-xs space-y-2 transition";
+
+      dot.className = isDelayed
+        ? "w-2 h-2 rounded-full bg-rose-500 shrink-0"
+        : "w-2 h-2 rounded-full bg-slate-300 shrink-0";
+
+      labelEl.className = isDelayed
+        ? "text-[11px] font-extrabold text-rose-700 truncate"
+        : "text-[11px] font-extrabold text-slate-700 truncate";
+
+      document.querySelectorAll(".delay-pill").forEach((btn) => {
+        const val = Number(btn.dataset.delay);
+        const active = val === state.delayMin;
+        if (active && val > 0) {
+          btn.className = "delay-pill py-1.5 rounded-xl text-[11px] font-extrabold border transition bg-rose-600 text-white border-rose-600 shadow-xs";
+        } else if (active && val === 0) {
+          btn.className = "delay-pill py-1.5 rounded-xl text-[11px] font-extrabold border transition bg-slate-900 text-white border-slate-900 shadow-xs";
+        } else {
+          btn.className = "delay-pill py-1.5 rounded-xl text-[11px] font-extrabold border transition bg-white text-slate-600 border-slate-200 hover:bg-slate-50";
+        }
+      });
+    }
+
+    function renderNaviModeUI() {
+      document.querySelectorAll(".navi-mode-btn").forEach((btn) => {
+        const active = btn.dataset.mode === state.naviMode;
+        btn.className = active
+          ? "navi-mode-btn py-2 px-1 rounded-xl text-xs font-extrabold transition leading-tight bg-white text-slate-900 shadow-xs"
+          : "navi-mode-btn py-2 px-1 rounded-xl text-xs font-extrabold transition leading-tight text-slate-500 hover:text-slate-700";
+      });
+
+      document.getElementById("view-outbound").classList.toggle("hidden", state.naviMode !== "outbound");
+      document.getElementById("view-inbound").classList.toggle("hidden", state.naviMode !== "inbound");
+      document.getElementById("view-katsutadai").classList.toggle("hidden", state.naviMode !== "katsutadai");
+    }
+
+    function renderOutbound() {
+      const dayType = getEffectiveDayType();
+      const nowMin = getCurrentMinutes();
+      const delay = state.delayMin;
+
+      document.querySelectorAll(".outbound-filter").forEach((btn) => {
+        const active = btn.dataset.filter === state.outboundFilter;
+        btn.className = active
+          ? "outbound-filter shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border transition flex items-center gap-1.5 bg-slate-900 text-white border-slate-900 shadow-xs"
+          : "outbound-filter shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border transition flex items-center gap-1.5 bg-white text-slate-600 border-slate-200 hover:bg-slate-50";
+      });
+
+      let trips = buildOutboundTrips(dayType, delay);
+      if (state.outboundFilter !== "all") {
+        trips = trips.filter((t) => t.company === state.outboundFilter);
+      }
+
+      // 遅延を加味した発車見込みが現在時刻以降なら残す
+      const upcoming = trips.filter((t) => t.actualDepMin >= nowMin);
+      const listEl = document.getElementById("outbound-list");
+      const moreWrap = document.getElementById("outbound-more-wrap");
+      const moreBtn = document.getElementById("btn-outbound-toggle-all");
+
+      if (upcoming.length === 0) {
+        listEl.innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 text-center space-y-2 shadow-xs">
+            <div class="text-sm font-extrabold text-slate-700">本日の運行は終了しました</div>
+            <p class="text-xs text-slate-500">「設定」タブから明朝のダイヤをシミュレーションできます。</p>
+          </div>
+        `;
+        moreWrap.classList.add("hidden");
+        return;
+      }
+
+      const visible = state.showAllOutbound ? upcoming : upcoming.slice(0, 6);
+
+      listEl.innerHTML = visible
+        .map((trip, index) => {
+          const isFirst = index === 0;
+          const cd = formatCountdown(trip.actualDepMin - nowMin);
+          const isToyo = trip.company === "toyo";
+          const badgeBg = isToyo ? "bg-toyo" : "bg-koala";
+          const routePillClass = isToyo
+            ? "bg-sky-50 text-sky-700 border-sky-200"
+            : "bg-emerald-50 text-emerald-700 border-emerald-200";
+          const cardBorder = isFirst
+            ? isToyo
+              ? "border-sky-400 ring-2 ring-sky-100"
+              : "border-emerald-400 ring-2 ring-emerald-100"
+            : "border-slate-200/90";
+
+          // 乗換待ち時間バッジの色分け（遅延時はギリギリ・次便切替を強調）
+          let waitPillClass = "text-indigo-700 bg-indigo-50 border-indigo-200";
+          let waitLabel = trip.waitMin !== null ? `待ち ${trip.waitMin}分` : "";
+          if (delay > 0 && trip.waitMin !== null) {
+            if (trip.missedOriginal) {
+              waitPillClass = "text-rose-700 bg-rose-50 border-rose-200";
+              waitLabel = `次便へ切替・待ち ${trip.waitMin}分`;
+            } else if (trip.waitMin <= state.settings.transferMin + 1) {
+              waitPillClass = "text-amber-800 bg-amber-50 border-amber-300";
+              waitLabel = `ギリギリ・待ち ${trip.waitMin}分`;
+            } else {
+              waitPillClass = "text-emerald-700 bg-emerald-50 border-emerald-200";
+              waitLabel = `乗継OK・待ち ${trip.waitMin}分`;
+            }
+          }
+
+          const missedNoteHtml = trip.missedOriginal
+            ? `<div class="mt-1.5 px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-[10px] font-bold text-rose-700">
+                 ※遅延により定刻接続の ${trip.origConn1.str} 発は乗継不可
+               </div>`
+            : "";
+
+          const connHtml = trip.conn1
+            ? `
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0 flex-wrap">
+                  <span class="px-2 py-0.5 rounded-md bg-shoin text-white text-[10px] font-bold shrink-0">松陰方面</span>
+                  <span class="text-lg font-black text-slate-900 tabular-nums">${trip.conn1.str}</span>
+                  <span class="text-[11px] font-bold border px-2 py-0.5 rounded-full ${waitPillClass}">${waitLabel}</span>
+                </div>
+                ${
+                  trip.conn2
+                    ? `<span class="text-[11px] text-slate-400 font-semibold tabular-nums shrink-0">次 ${trip.conn2.str}</span>`
+                    : ""
+                }
+              </div>
+              ${missedNoteHtml}
+            `
+            : `
+              <div class="text-xs font-bold text-rose-600">接続便なし（終バス終了）</div>
+              ${missedNoteHtml}
+            `;
+
+          const delayRowHtml =
+            delay > 0
+              ? `<div class="mt-0.5 flex items-center gap-1.5 text-[11px]">
+                   <span class="text-slate-400 line-through tabular-nums">定刻 ${trip.depStr} → ${trip.arrStr}</span>
+                   <span class="font-extrabold text-rose-600">+${delay}分遅れ</span>
+                 </div>`
+              : "";
+
+          return `
+            <article class="bg-white rounded-2xl border ${cardBorder} p-4 shadow-xs">
+              ${isFirst ? `<div class="text-[10px] font-extrabold ${isToyo ? "text-sky-600" : "text-emerald-600"} mb-1.5">次のバス</div>` : ""}
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="px-2 py-0.5 rounded-md ${badgeBg} text-white text-[10px] font-bold">${trip.companyName}</span>
+                  <span class="px-2 py-0.5 rounded-md border ${routePillClass} text-[10px] font-bold">${trip.routeBadge}</span>
+                  <span class="text-xs font-bold text-slate-800">${trip.stopName} 発</span>
+                </div>
+                <span class="shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold tabular-nums ${
+                  cd.urgent ? "bg-rose-50 text-rose-700 border border-rose-200" : "bg-slate-100 text-slate-700"
+                }">${cd.text}</span>
+              </div>
+
+              <div class="mt-2.5 flex items-baseline gap-2">
+                <span class="text-2xl font-black ${delay > 0 ? "text-rose-600" : "text-slate-900"} tabular-nums tracking-tight">${trip.actualDepStr}</span>
+                <span class="text-xs text-slate-400">→</span>
+                <span class="text-sm font-bold ${delay > 0 ? "text-rose-600" : "text-slate-700"} tabular-nums">${trip.actualArrStr}</span>
+                <span class="text-[11px] text-slate-500">勝田台着（所要${trip.travelMin}分）</span>
+              </div>
+              ${delayRowHtml}
+
+              <div class="my-2.5 pl-2.5 border-l-2 border-dashed ${trip.missedOriginal ? "border-rose-400" : "border-slate-300"} ml-2 py-0.5">
+                <span class="text-[10px] font-semibold ${trip.missedOriginal ? "text-rose-600" : "text-slate-500"}">勝田台乗り換え（必要時間 ${state.settings.transferMin}分）</span>
+              </div>
+
+              <div>${connHtml}</div>
+            </article>
+          `;
+        })
+        .join("");
+
+      if (upcoming.length > 6) {
+        moreWrap.classList.remove("hidden");
+        moreBtn.textContent = state.showAllOutbound
+          ? "直近6件に戻す"
+          : `本日すべて表示（残り ${upcoming.length}件）`;
+      } else {
+        moreWrap.classList.add("hidden");
+      }
+    }
+
+    function renderInbound() {
+      const dayType = getEffectiveDayType();
+      const nowMin = getCurrentMinutes();
+      const delay = state.delayMin;
+
+      const allTrips = buildInboundTrips(dayType, delay);
+      const upcoming = allTrips.filter((t) => t.actualDepMin >= nowMin);
+      const listEl = document.getElementById("inbound-list");
+      const moreWrap = document.getElementById("inbound-more-wrap");
+      const moreBtn = document.getElementById("btn-inbound-toggle-all");
+
+      if (upcoming.length === 0) {
+        listEl.innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 text-center space-y-2 shadow-xs">
+            <div class="text-sm font-extrabold text-slate-700">本日の運行は終了しました</div>
+            <p class="text-xs text-slate-500">「設定」タブから別の日時をシミュレーションできます。</p>
+          </div>
+        `;
+        moreWrap.classList.add("hidden");
+        return;
+      }
+
+      const visible = state.showAllInbound ? upcoming : upcoming.slice(0, 6);
+
+      listEl.innerHTML = visible
+        .map((trip, index) => {
+          const isFirst = index === 0;
+          const cd = formatCountdown(trip.actualDepMin - nowMin);
+          const cardBorder = isFirst ? "border-indigo-400 ring-2 ring-indigo-100" : "border-slate-200/90";
+
+          let connectionsHtml = "";
+          if (!trip.toyoConn && !trip.koalaConn) {
+            connectionsHtml = `
+              <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-center text-xs font-bold text-rose-700">
+                本日の乗継便終了（東洋・こあら共）
+              </div>
+            `;
+          } else {
+            const toyoMissedTag = trip.missedToyo
+              ? `<div class="mt-1 text-[9px] font-bold text-rose-600">※定刻${trip.missedToyo}発は不可</div>`
+              : "";
+            const koalaMissedTag = trip.missedKoala
+              ? `<div class="mt-1 text-[9px] font-bold text-rose-600">※定刻${trip.missedKoala}発は不可</div>`
+              : "";
+
+            const toyoBox = trip.toyoConn
+              ? `
+                <div class="p-2.5 rounded-xl bg-sky-50/70 border ${trip.missedToyo ? "border-rose-300" : trip.toyoConn.badge && trip.toyoConn.badge.includes("おすすめ") ? "border-sky-400 ring-1 ring-sky-200" : "border-sky-200"} flex flex-col justify-between">
+                  <div>
+                    <div class="flex items-center justify-between gap-1">
+                      <span class="px-1.5 py-0.5 rounded bg-toyo text-white text-[9px] font-bold">東洋・西工団</span>
+                      ${trip.toyoConn.badge ? `<span class="text-[9px] font-extrabold text-sky-700 bg-white px-1.5 py-0.5 rounded-full border border-sky-200">${trip.toyoConn.badge}</span>` : ""}
+                    </div>
+                    <div class="mt-1.5 flex items-baseline gap-1">
+                      <span class="text-lg font-black text-slate-900 tabular-nums">${trip.toyoConn.depStr}</span>
+                      <span class="text-[10px] font-bold px-1.5 py-0.2 rounded bg-white border border-sky-200 text-sky-800">${trip.toyoConn.label}</span>
+                    </div>
+                    ${toyoMissedTag}
+                  </div>
+                  <div class="mt-1.5 text-[10px] text-slate-600 space-y-0.5">
+                    <div>待ち <strong class="${delay > 0 && trip.toyoConn.waitMin <= state.settings.transferMin + 1 ? "text-amber-700" : "text-sky-800"}">${trip.toyoConn.waitMin}分</strong></div>
+                    <div class="tabular-nums">西工団着 ${trip.toyoConn.arrStr}</div>
+                  </div>
+                </div>
+              `
+              : `
+                <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col justify-center items-center text-center">
+                  <span class="px-1.5 py-0.5 rounded bg-slate-400 text-white text-[9px] font-bold mb-1">東洋・西工団</span>
+                  <span class="text-[11px] font-bold text-slate-400">終バス終了</span>
+                  ${toyoMissedTag}
+                </div>
+              `;
+
+            const koalaBox = trip.koalaConn
+              ? `
+                <div class="p-2.5 rounded-xl bg-emerald-50/70 border ${trip.missedKoala ? "border-rose-300" : trip.koalaConn.badge && trip.koalaConn.badge.includes("おすすめ") ? "border-emerald-400 ring-1 ring-emerald-200" : "border-emerald-200"} flex flex-col justify-between">
+                  <div>
+                    <div class="flex items-center justify-between gap-1">
+                      <span class="px-1.5 py-0.5 rounded bg-koala text-white text-[9px] font-bold">こあら・西ﾕｰｶﾘ</span>
+                      ${trip.koalaConn.badge ? `<span class="text-[9px] font-extrabold text-emerald-700 bg-white px-1.5 py-0.5 rounded-full border border-emerald-200">${trip.koalaConn.badge}</span>` : ""}
+                    </div>
+                    <div class="mt-1.5 flex items-baseline gap-1">
+                      <span class="text-lg font-black text-slate-900 tabular-nums">${trip.koalaConn.depStr}</span>
+                      <span class="text-[10px] font-bold text-emerald-700">発</span>
+                    </div>
+                    ${koalaMissedTag}
+                  </div>
+                  <div class="mt-1.5 text-[10px] text-slate-600 space-y-0.5">
+                    <div>待ち <strong class="${delay > 0 && trip.koalaConn.waitMin <= state.settings.transferMin + 1 ? "text-amber-700" : "text-emerald-800"}">${trip.koalaConn.waitMin}分</strong></div>
+                    <div class="tabular-nums">西ﾕｰｶﾘ着 ${trip.koalaConn.arrStr}</div>
+                  </div>
+                </div>
+              `
+              : `
+                <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col justify-center items-center text-center">
+                  <span class="px-1.5 py-0.5 rounded bg-slate-400 text-white text-[9px] font-bold mb-1">こあら・西ﾕｰｶﾘ</span>
+                  <span class="text-[11px] font-bold text-slate-400">終バス終了</span>
+                  ${koalaMissedTag}
+                </div>
+              `;
+
+            connectionsHtml = `<div class="grid grid-cols-2 gap-2">${toyoBox}${koalaBox}</div>`;
+          }
+
+          const delayRowHtml =
+            delay > 0
+              ? `<div class="mt-0.5 flex items-center gap-1.5 text-[11px]">
+                   <span class="text-slate-400 line-through tabular-nums">定刻 ${trip.depStr} → ${trip.arrStr}</span>
+                   <span class="font-extrabold text-rose-600">+${delay}分遅れ</span>
+                 </div>`
+              : "";
+
+          return `
+            <article class="bg-white rounded-2xl border ${cardBorder} p-4 shadow-xs">
+              ${isFirst ? `<div class="text-[10px] font-extrabold text-shoin mb-1.5">次のバス</div>` : ""}
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="px-2 py-0.5 rounded-md bg-shoin text-white text-[10px] font-bold">東洋バス</span>
+                  <span class="text-xs font-bold text-slate-800">八千代松陰高校前 発</span>
+                </div>
+                <span class="shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold tabular-nums ${
+                  cd.urgent ? "bg-rose-50 text-rose-700 border border-rose-200" : "bg-slate-100 text-slate-700"
+                }">${cd.text}</span>
+              </div>
+
+              <div class="mt-2 flex items-baseline gap-2">
+                <span class="text-2xl font-black ${delay > 0 ? "text-rose-600" : "text-slate-900"} tabular-nums tracking-tight">${trip.actualDepStr}</span>
+                <span class="text-xs text-slate-400">→</span>
+                <span class="text-sm font-bold ${delay > 0 ? "text-rose-600" : "text-slate-700"} tabular-nums">${trip.actualArrStr}</span>
+                <span class="text-[11px] text-slate-500">勝田台着</span>
+              </div>
+              ${delayRowHtml}
+
+              <div class="my-2.5 pl-2.5 border-l-2 border-dashed ${trip.missedToyo || trip.missedKoala ? "border-rose-400" : "border-slate-300"} ml-2 py-0.5">
+                <span class="text-[10px] font-semibold ${trip.missedToyo || trip.missedKoala ? "text-rose-600" : "text-slate-500"}">勝田台乗り換え（${state.settings.transferMin}分後以降の接続便）</span>
+              </div>
+
+              ${connectionsHtml}
+            </article>
+          `;
+        })
+        .join("");
+
+      if (upcoming.length > 6) {
+        moreWrap.classList.remove("hidden");
+        moreBtn.textContent = state.showAllInbound
+          ? "直近6件に戻す"
+          : `本日すべて表示（残り ${upcoming.length}件）`;
+      } else {
+        moreWrap.classList.add("hidden");
+      }
+    }
+
+    function renderKatsutadai() {
+      const dayType = getEffectiveDayType();
+      const nowMin = getCurrentMinutes();
+      const delay = state.delayMin;
+
+      document.querySelectorAll(".kdir-btn").forEach((btn) => {
+        const active = btn.dataset.kdir === state.katsutaDir;
+        btn.className = active
+          ? "kdir-btn py-2 px-2 rounded-xl text-xs font-extrabold transition bg-slate-900 text-white shadow-xs"
+          : "kdir-btn py-2 px-2 rounded-xl text-xs font-extrabold transition text-slate-500 hover:text-slate-800";
+      });
+
+      const listEl = document.getElementById("katsutadai-list");
+
+      if (state.katsutaDir === "toShoin") {
+        const upcoming = TOYO_SHOIN_OUT[dayType]
+          .map((t) => {
+            const min = toMinutes(t);
+            return {
+              str: t,
+              min,
+              actualMin: min + delay,
+              actualStr: fromMinutes(min + delay)
+            };
+          })
+          .filter((b) => b.actualMin >= nowMin)
+          .slice(0, 8);
+
+        if (upcoming.length === 0) {
+          listEl.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 p-6 text-center text-xs font-bold text-slate-500">本日の運行は終了しました</div>`;
+          return;
+        }
+
+        listEl.innerHTML = upcoming
+          .map((b, i) => {
+            const cd = formatCountdown(b.actualMin - nowMin);
+            const delayMeta =
+              delay > 0
+                ? `<div class="text-[10px] mt-0.5"><span class="text-slate-400 line-through tabular-nums">定刻 ${b.str}</span> <span class="font-extrabold text-rose-600">+${delay}分遅れ</span></div>`
+                : "";
+            return `
+              <div class="bg-white rounded-2xl border ${i === 0 ? "border-indigo-400 ring-2 ring-indigo-100" : "border-slate-200"} p-4 flex items-center justify-between shadow-xs">
+                <div>
+                  <div class="flex items-center gap-1.5">
+                    <span class="px-2 py-0.5 rounded-md bg-shoin text-white text-[10px] font-bold">東洋バス</span>
+                    <span class="text-[11px] font-bold text-slate-600">米本団地行（松陰経由）</span>
+                  </div>
+                  <div class="mt-1.5 flex items-baseline gap-2">
+                    <span class="text-2xl font-black ${delay > 0 ? "text-rose-600" : "text-slate-900"} tabular-nums">${b.actualStr}</span>
+                    <span class="text-xs text-slate-500">勝田台駅 発</span>
+                  </div>
+                  ${delayMeta}
+                </div>
+                <span class="px-3 py-1.5 rounded-full text-xs font-extrabold tabular-nums ${
+                  cd.urgent ? "bg-rose-50 text-rose-700 border border-rose-200" : "bg-slate-100 text-slate-800"
+                }">${cd.text}</span>
+              </div>
+            `;
+          })
+          .join("");
+      } else {
+        // 自宅方面：東洋バス（勝田台駅北口発）＋こあらバス（勝田台駅入口発）を統合リスト
+        const merged = [];
+
+        TOYO_KATSUTA_IN[dayType].forEach((item) => {
+          const depMin = toMinutes(item.time);
+          const travelMin = getKatsutaInTravelMin(item.label);
+          merged.push({
+            company: "toyo",
+            companyName: "東洋バス",
+            stopName: "勝田台駅北口 発",
+            destText: `西工団着 ${fromMinutes(depMin + travelMin + delay)}`,
+            badge: item.label,
+            depStr: item.time,
+            depMin,
+            actualDepMin: depMin + delay,
+            actualDepStr: fromMinutes(depMin + delay)
+          });
+        });
+
+        const koalaKey = getKoalaKey(dayType);
+        KOALA_DATA.inbound[koalaKey].forEach(([depStr, arrStr]) => {
+          const depMin = toMinutes(depStr);
+          const arrMin = toMinutes(arrStr);
+          merged.push({
+            company: "koala",
+            companyName: "こあらバス",
+            stopName: "勝田台駅入口 発",
+            destText: `西ユーカリ着 ${fromMinutes(arrMin + delay)}`,
+            badge: "循環線",
+            depStr,
+            depMin,
+            actualDepMin: depMin + delay,
+            actualDepStr: fromMinutes(depMin + delay)
+          });
+        });
+
+        const upcoming = merged
+          .filter((b) => b.actualDepMin >= nowMin)
+          .sort((a, b) => a.actualDepMin - b.actualDepMin)
+          .slice(0, 10);
+
+        if (upcoming.length === 0) {
+          listEl.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 p-6 text-center text-xs font-bold text-slate-500">本日の運行は終了しました</div>`;
+          return;
+        }
+
+        listEl.innerHTML = upcoming
+          .map((b, i) => {
+            const cd = formatCountdown(b.actualDepMin - nowMin);
+            const isToyo = b.company === "toyo";
+            const borderClass = i === 0
+              ? isToyo ? "border-sky-400 ring-2 ring-sky-100" : "border-emerald-400 ring-2 ring-emerald-100"
+              : "border-slate-200";
+            const delayMeta =
+              delay > 0
+                ? `<div class="text-[10px] mt-0.5"><span class="text-slate-400 line-through tabular-nums">定刻 ${b.depStr}</span> <span class="font-extrabold text-rose-600">+${delay}分遅れ</span></div>`
+                : "";
+            return `
+              <div class="bg-white rounded-2xl border ${borderClass} p-4 flex items-center justify-between gap-2 shadow-xs">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="px-2 py-0.5 rounded-md ${isToyo ? "bg-toyo" : "bg-koala"} text-white text-[10px] font-bold">${b.companyName}</span>
+                    <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-bold">${b.badge}</span>
+                    <span class="text-[11px] font-bold text-slate-600">${b.stopName}</span>
+                  </div>
+                  <div class="mt-1.5 flex items-baseline gap-2">
+                    <span class="text-2xl font-black ${delay > 0 ? "text-rose-600" : "text-slate-900"} tabular-nums">${b.actualDepStr}</span>
+                    <span class="text-xs text-slate-500 tabular-nums">${b.destText}</span>
+                  </div>
+                  ${delayMeta}
+                </div>
+                <span class="shrink-0 px-3 py-1.5 rounded-full text-xs font-extrabold tabular-nums ${
+                  cd.urgent ? "bg-rose-50 text-rose-700 border border-rose-200" : "bg-slate-100 text-slate-800"
+                }">${cd.text}</span>
+              </div>
+            `;
+          })
+          .join("");
+      }
+    }
+
+    function buildHourlyTableHtml(items, nowMin, highlightClass) {
+      // items: [{ time: "06:10", label?: "外循", mutedNote?: boolean }]
+      const grouped = new Map();
+      let nextTimeKey = null;
+
+      items.forEach((item) => {
+        const min = toMinutes(item.time);
+        if (!item.mutedNote && nextTimeKey === null && min >= nowMin) {
+          nextTimeKey = item.time;
+        }
+        const [h, m] = item.time.split(":");
+        const hour = Number(h);
+        if (!grouped.has(hour)) grouped.set(hour, []);
+        grouped.get(hour).push({ ...item, mm: m, min });
+      });
+
+      if (grouped.size === 0) {
+        return `<div class="p-6 text-center text-slate-400 font-bold">運行便がありません</div>`;
+      }
+
+      const rows = [];
+      for (const [hour, list] of grouped.entries()) {
+        const chips = list
+          .map((item) => {
+            const isNext = !item.mutedNote && item.time === nextTimeKey;
+            const isPast = item.min < nowMin;
+            const labelHtml = item.label
+              ? `<span class="text-[9px] ml-0.5 opacity-90">${item.label}</span>`
+              : "";
+
+            if (item.mutedNote) {
+              return `<span class="inline-flex items-center px-1.5 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-amber-700 font-bold tabular-nums line-through decoration-amber-400" title="勝田台駅北口非経由">${item.mm}${labelHtml}</span>`;
+            }
+            if (isNext) {
+              return `<span class="inline-flex items-center px-2 py-0.5 rounded-md font-extrabold tabular-nums ${highlightClass} shadow-2xs">${item.mm}${labelHtml}</span>`;
+            }
+            if (isPast) {
+              return `<span class="inline-flex items-center px-1.5 py-0.5 rounded-md font-medium tabular-nums text-slate-400">${item.mm}${labelHtml}</span>`;
+            }
+            return `<span class="inline-flex items-center px-1.5 py-0.5 rounded-md font-bold tabular-nums text-slate-800">${item.mm}${labelHtml}</span>`;
+          })
+          .join("");
+
+        rows.push(`
+          <div class="flex items-stretch">
+            <div class="w-11 shrink-0 bg-slate-50 border-r border-slate-100 flex items-center justify-center font-extrabold text-slate-600 tabular-nums py-2.5">
+              ${hour}
+            </div>
+            <div class="flex-1 flex flex-wrap items-center gap-1.5 px-3 py-2">
+              ${chips}
+            </div>
+          </div>
+        `);
+      }
+      return rows.join("");
+    }
+
+    function renderTimetables() {
+      const dayType = getEffectiveDayType();
+      const nowMin = getCurrentMinutes();
+      const koalaKey = getKoalaKey(dayType);
+      document.getElementById("tt-day-label").textContent = getDayLabel(dayType);
+      document.getElementById("tt-route-select").value = state.selectedTimetable;
+
+      document.querySelectorAll(".tt-pill").forEach((btn) => {
+        const active = btn.dataset.tt === state.selectedTimetable;
+        btn.className = active
+          ? "tt-pill shrink-0 px-3 py-1.5 rounded-full text-[11px] font-bold border transition bg-slate-900 text-white border-slate-900"
+          : "tt-pill shrink-0 px-3 py-1.5 rounded-full text-[11px] font-bold border transition bg-white text-slate-600 border-slate-200";
+      });
+
+      const headerEl = document.getElementById("tt-card-header");
+      const bodyEl = document.getElementById("tt-card-body");
+      const noteEl = document.getElementById("tt-card-note");
+      noteEl.classList.add("hidden");
+
+      const r = state.selectedTimetable;
+
+      if (r === "toyo_nishi_out") {
+        headerEl.className = "px-4 py-3 border-b bg-sky-50/80 border-sky-100";
+        headerEl.innerHTML = `
+          <span class="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-toyo text-white">東洋バス</span>
+          <h3 class="text-xs font-extrabold text-slate-900 mt-1">西工団 → 勝田台駅北口</h3>
+          <p class="text-[10px] text-slate-500">5〜11時：大師前経由 ／ 12〜21時：工業団地第二循環</p>
+        `;
+        const items = TOYO_NISHIKODAN_OUT[dayType].map((t) => ({ time: t }));
+        if (dayType === "saturday") {
+          items.push({ time: "16:57", label: "も", mutedNote: true });
+          items.sort((a, b) => toMinutes(a.time) - toMinutes(b.time));
+          noteEl.textContent = "※ 土曜 16:57「も」印はもえぎ野車庫行き（勝田台駅北口非経由）のため、乗継計算の対象から除外しています。";
+          noteEl.classList.remove("hidden");
+        }
+        bodyEl.innerHTML = buildHourlyTableHtml(items, nowMin, "bg-toyo text-white");
+      } else if (r === "koala_out") {
+        headerEl.className = "px-4 py-3 border-b bg-emerald-50/80 border-emerald-100";
+        headerEl.innerHTML = `
+          <span class="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-koala text-white">こあらバス</span>
+          <h3 class="text-xs font-extrabold text-slate-900 mt-1">西ユーカリ入口 → 勝田台駅入口（所要8分）</h3>
+          <p class="text-[10px] text-slate-500">山万勝田台循環線（土日祝共通ダイヤ）</p>
+        `;
+        const items = KOALA_DATA.outbound[koalaKey].map(([dep]) => ({ time: dep }));
+        bodyEl.innerHTML = buildHourlyTableHtml(items, nowMin, "bg-koala text-white");
+      } else if (r === "toyo_shoin_out") {
+        headerEl.className = "px-4 py-3 border-b bg-indigo-50/80 border-indigo-100";
+        headerEl.innerHTML = `
+          <span class="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-shoin text-white">東洋バス</span>
+          <h3 class="text-xs font-extrabold text-slate-900 mt-1">勝田台駅 → 米本団地（八千代松陰高校前経由）</h3>
+          <p class="text-[10px] text-slate-500">2026年02月01日改正</p>
+        `;
+        const items = TOYO_SHOIN_OUT[dayType].map((t) => ({ time: t }));
+        bodyEl.innerHTML = buildHourlyTableHtml(items, nowMin, "bg-shoin text-white");
+      } else if (r === "toyo_shoin_in") {
+        headerEl.className = "px-4 py-3 border-b bg-indigo-50/80 border-indigo-100";
+        headerEl.innerHTML = `
+          <span class="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-shoin text-white">東洋バス</span>
+          <h3 class="text-xs font-extrabold text-slate-900 mt-1">八千代松陰高校前 → 勝田台駅</h3>
+          <p class="text-[10px] text-slate-500">2026年02月01日改正</p>
+        `;
+        const items = TOYO_SHOIN_IN[dayType].map((t) => ({ time: t }));
+        bodyEl.innerHTML = buildHourlyTableHtml(items, nowMin, "bg-shoin text-white");
+      } else if (r === "toyo_katsuta_in") {
+        headerEl.className = "px-4 py-3 border-b bg-sky-50/80 border-sky-100";
+        headerEl.innerHTML = `
+          <span class="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-toyo text-white">東洋バス</span>
+          <h3 class="text-xs font-extrabold text-slate-900 mt-1">勝田台駅北口 → 西工団（勝田台駅北口循環線）</h3>
+          <p class="text-[10px] text-slate-500">外循 / 内循 / 西（西工団止）/ も（もえぎ野車庫行・西工団経由）</p>
+        `;
+        bodyEl.innerHTML = buildHourlyTableHtml(TOYO_KATSUTA_IN[dayType], nowMin, "bg-toyo text-white");
+        noteEl.textContent = "※ 外循・内循・西・も のいずれも西工団に停車するため、帰り便として乗車可能です。";
+        noteEl.classList.remove("hidden");
+      } else if (r === "koala_in") {
+        headerEl.className = "px-4 py-3 border-b bg-emerald-50/80 border-emerald-100";
+        headerEl.innerHTML = `
+          <span class="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-koala text-white">こあらバス</span>
+          <h3 class="text-xs font-extrabold text-slate-900 mt-1">勝田台駅入口 → 西ユーカリ入口（所要13分）</h3>
+          <p class="text-[10px] text-slate-500">山万勝田台循環線（土日祝共通ダイヤ）</p>
+        `;
+        const items = KOALA_DATA.inbound[koalaKey].map(([dep]) => ({ time: dep }));
+        bodyEl.innerHTML = buildHourlyTableHtml(items, nowMin, "bg-koala text-white");
+      }
+    }
+
+    function renderSettingsUI() {
+      const map = [
+        ["transfer", "transferMin"],
+        ["daishi", "daishiMin"],
+        ["kogyo", "kogyoMin"],
+        ["gaijun", "gaijunMin"],
+        ["naijun", "naijunMin"],
+        ["shoin", "shoinMin"]
+      ];
+      map.forEach(([id, key]) => {
+        document.getElementById(`input-${id}`).value = state.settings[key];
+        document.getElementById(`val-${id}`).textContent = state.settings[key];
+      });
+      document.getElementById("sim-datetime-input").value = formatDateTimeInput(getActiveDate());
+    }
+
+    function switchTab(tabName) {
+      state.activeTab = tabName;
+      document.querySelectorAll(".tab-section").forEach((sec) => {
+        sec.classList.toggle("hidden", sec.id !== `tab-${tabName}`);
+      });
+      document.querySelectorAll(".nav-btn").forEach((btn) => {
+        const active = btn.dataset.tab === tabName;
+        btn.className = active
+          ? "nav-btn flex flex-col items-center justify-center py-1 rounded-xl transition text-sky-600"
+          : "nav-btn flex flex-col items-center justify-center py-1 rounded-xl transition text-slate-400 hover:text-slate-600";
+      });
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      renderAll();
+    }
+
+    function renderAll() {
+      renderHeader();
+      renderNaviModeUI();
+      renderDelayBar();
+      renderOutbound();
+      renderInbound();
+      renderKatsutadai();
+      renderTimetables();
+      renderSettingsUI();
+    }
+
+    /********************************************************************
+     * 8. EVENT LISTENERS & BOOT
+     ********************************************************************/
+    function resetSimulation() {
+      state.simDate = null;
+      state.dayMode = "auto";
+      state.delayMin = 0;
+      renderAll();
+      showToast("現在時刻・自動判定に戻しました", "info");
+    }
+
+    function bindEvents() {
+      // Bottom 4-Tab Nav
+      document.querySelectorAll(".nav-btn").forEach((btn) => {
+        btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+      });
+
+      // Header Day Pills
+      document.querySelectorAll(".day-pill").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.dayMode = btn.dataset.day;
+          renderAll();
+        });
+      });
+
+      // Navi 3-Segment Mode (モード切替時は遅延設定をリセットして誤認防止)
+      document.querySelectorAll(".navi-mode-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (state.naviMode !== btn.dataset.mode) {
+            state.naviMode = btn.dataset.mode;
+            state.delayMin = 0;
+          }
+          renderAll();
+        });
+      });
+
+      // 1-Tap Delay Buttons
+      document.querySelectorAll(".delay-pill").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.delayMin = Number(btn.dataset.delay);
+          renderDelayBar();
+          renderOutbound();
+          renderInbound();
+          renderKatsutadai();
+        });
+      });
+
+      // Outbound Filters & Toggle
+      document.querySelectorAll(".outbound-filter").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.outboundFilter = btn.dataset.filter;
+          state.showAllOutbound = false;
+          renderOutbound();
+        });
+      });
+      document.getElementById("btn-outbound-toggle-all").addEventListener("click", () => {
+        state.showAllOutbound = !state.showAllOutbound;
+        renderOutbound();
+      });
+
+      // Inbound Toggle
+      document.getElementById("btn-inbound-toggle-all").addEventListener("click", () => {
+        state.showAllInbound = !state.showAllInbound;
+        renderInbound();
+      });
+
+      // Katsutadai Direction Toggle
+      document.querySelectorAll(".kdir-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.katsutaDir = btn.dataset.kdir;
+          renderKatsutadai();
+        });
+      });
+
+      // Timetable Selector & Pills
+      document.getElementById("tt-route-select").addEventListener("change", (e) => {
+        state.selectedTimetable = e.target.value;
+        renderTimetables();
+      });
+      document.querySelectorAll(".tt-pill").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.selectedTimetable = btn.dataset.tt;
+          renderTimetables();
+        });
+      });
+
+      // GPS
+      document.getElementById("btn-gps").addEventListener("click", () => runGpsDetection(false));
+      document.getElementById("btn-close-gps-bar").addEventListener("click", () => {
+        document.getElementById("gps-status-bar").classList.add("hidden");
+      });
+
+      // Simulation Presets & Custom
+      document.querySelectorAll(".sim-preset").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.simDate = new Date(btn.dataset.simPreset);
+          state.dayMode = "auto";
+          state.delayMin = 0;
+          applyTimeFallbackMode();
+          switchTab("navi");
+          showToast("シミュレーションを適用しました", "info");
+        });
+      });
+
+      document.getElementById("btn-sim-apply").addEventListener("click", () => {
+        const val = document.getElementById("sim-datetime-input").value;
+        if (!val) return;
+        state.simDate = new Date(val);
+        state.dayMode = "auto";
+        state.delayMin = 0;
+        applyTimeFallbackMode();
+        switchTab("navi");
+        showToast("指定日時でシミュレーション中", "info");
+      });
+
+      document.getElementById("btn-sim-reset").addEventListener("click", resetSimulation);
+      document.getElementById("btn-banner-reset").addEventListener("click", resetSimulation);
+
+      // Sliders
+      const sliderMap = [
+        ["transfer", "transferMin"],
+        ["daishi", "daishiMin"],
+        ["kogyo", "kogyoMin"],
+        ["gaijun", "gaijunMin"],
+        ["naijun", "naijunMin"],
+        ["shoin", "shoinMin"]
+      ];
+      sliderMap.forEach(([id, key]) => {
+        document.getElementById(`input-${id}`).addEventListener("input", (e) => {
+          state.settings[key] = Number(e.target.value);
+          saveSettings();
+          renderAll();
+        });
+      });
+
+      document.getElementById("btn-reset-settings").addEventListener("click", () => {
+        state.settings = { ...DEFAULT_SETTINGS };
+        saveSettings();
+        renderAll();
+        showToast("所要時間・乗換時間を初期値に戻しました", "success");
+      });
+    }
+
+    // Boot
+    loadSettings();
+    applyTimeFallbackMode();
+    bindEvents();
+    switchTab("navi");
+
+    // Auto-refresh every 10 seconds in real-time mode
+    setInterval(() => {
+      if (!state.simDate) {
+        renderAll();
+      }
+    }, 10000);
   </script>
 </body>
 </html>
